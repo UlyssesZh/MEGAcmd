@@ -15,6 +15,8 @@
 #ifdef WITH_FUSE
 
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 
 #include "TestUtils.h"
 #include "MegaCmdTestingTools.h"
@@ -73,9 +75,14 @@ protected:
         }
     }
 
+    fs::path tmpDirPath() const
+    {
+        return mTmpDir.path();
+    }
+
     fs::path mountDirLocalPath() const
     {
-        return mTmpDir.path() / "tests_integration_mount_dir";
+        return tmpDirPath() / "tests_integration_mount_dir";
     }
 
     std::string mountDirLocal() const
@@ -204,6 +211,81 @@ TEST_F(FuseTests, EnsureUniqueId)
     }
 
     removeAllMounts();
+}
+
+TEST_F(FuseTests, IntegrityModeFlag)
+{
+#ifdef WIN32
+    // Windows expects mount dir to not exist
+    fs::remove_all(mountDirLocal());
+#endif
+    auto result = executeInClient({"fuse-add", "--disabled", mountDirLocal(), mountDirCloud()});
+    ASSERT_TRUE(result.ok());
+
+    result = executeInClient({"fuse-show", mountDirLocal()});
+    ASSERT_TRUE(result.ok());
+    EXPECT_THAT(result.out(), testing::ContainsRegex("Integrity mode:\\s*NO"));
+
+    result = executeInClient({"fuse-config", "--integrity=yes", mountDirLocal()});
+    ASSERT_TRUE(result.ok());
+    EXPECT_THAT(result.out(), testing::ContainsRegex("Integrity mode:\\s*YES"));
+
+    result = executeInClient({"fuse-show", mountDirLocal()});
+    ASSERT_TRUE(result.ok());
+    EXPECT_THAT(result.out(), testing::ContainsRegex("Integrity mode:\\s*YES"));
+
+    result = executeInClient({"fuse-config", "--integrity=maybe", mountDirLocal()});
+    ASSERT_FALSE(result.ok());
+    EXPECT_THAT(result.err(), testing::HasSubstr("Flag \"integrity\" can only be \"yes\" or \"no\""));
+
+    result = executeInClient({"fuse-remove", mountDirLocal()});
+    ASSERT_TRUE(result.ok());
+
+    result = executeInClient({"fuse-add", "--disabled", "--integrity", mountDirLocal(), mountDirCloud()});
+    ASSERT_TRUE(result.ok());
+
+    result = executeInClient({"fuse-show", mountDirLocal()});
+    ASSERT_TRUE(result.ok());
+    EXPECT_THAT(result.out(), testing::ContainsRegex("Integrity mode:\\s*YES"));
+}
+
+TEST_F(FuseTests, ReadInIntegrityMode)
+{
+    const std::string filename = "integrity_mode_file.txt";
+
+    // Spans several chunks, so the check covers more than one chunk MAC.
+    std::string content;
+    for (int i = 0; content.size() < 300 * 1024; ++i)
+    {
+        content += "line " + std::to_string(i) + "\n";
+    }
+
+    const fs::path source = tmpDirPath() / filename;
+    {
+        std::ofstream file(source, std::ios::binary);
+        file << content;
+    }
+
+    executeInClient({"rm", "-f", mountDirCloud() + "/" + filename});
+    auto result = executeInClient({"put", source.string(), mountDirCloud() + "/"});
+    ASSERT_TRUE(result.ok()) << result.err();
+
+#ifdef WIN32
+    // Windows expects mount dir to not exist
+    fs::remove_all(mountDirLocal());
+#endif
+    result = executeInClient({"fuse-add", "--integrity", mountDirLocal(), mountDirCloud()});
+    ASSERT_TRUE(result.ok());
+    EXPECT_THAT(result.out(), testing::HasSubstr("Enabled mount"));
+
+    {
+        std::ifstream file(mountDirLocalPath() / filename, std::ios::binary);
+        ASSERT_TRUE(file.is_open());
+
+        const std::string readContent((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        EXPECT_EQ(readContent.size(), content.size());
+        EXPECT_TRUE(readContent == content);
+    }
 }
 
 #endif // WITH_FUSE

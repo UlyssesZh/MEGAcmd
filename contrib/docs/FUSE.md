@@ -13,14 +13,22 @@ forward while you keep reading. Only the parts you read are kept on disk.
 A file you modify is the exception. The rest of it is downloaded before the new version can be
 uploaded.
 
-### What a mount cannot check
+### What a mount checks
 When you download a file with [`get`](commands/get.md), MEGAcmd checks the whole file against the
 checksum held in its key, and the download fails if they do not match. That check needs every byte,
-so it cannot be done while reading through a mount, which fetches only the parts you use. Reads are
-still encrypted in transit and decrypted with your key; what a mount cannot tell you is whether the
-bytes are the ones that were uploaded.
+so by default it is not done while reading through a mount, which fetches only the parts you use.
+Reads are still encrypted in transit and decrypted with your key; what such a read cannot tell you is
+whether the bytes are the ones that were uploaded.
 
-The same is true of [webdav and ftp](WEBDAV.md) streaming. Before you run or install something,
+Files that look like programs or installers (for example `.exe`, `.msi`, `.sh` or `.dmg`) are the
+exception: a mount always downloads them in full and checks them before they can be read.
+
+A mount in integrity mode does the same for every file. A file is read or written only after it
+has been downloaded in full and checked. A file that fails the check cannot be read or written
+through the mount. Turn it on with `fuse-add --integrity`, or later with
+`fuse-config --integrity=yes`.
+
+[Webdav and ftp](WEBDAV.md) streaming never check. Before you run or install something from them,
 fetch it with `get` and use that copy.
 
 ## Local cache
@@ -98,6 +106,7 @@ Showing details of mount "dir"
   Enabled:            YES
   Enable at startup:  YES
   Read-only:          NO
+  Integrity mode:     NO
 ```
 
 To configure these flags, we can use the [`fuse-config`](commands/fuse-config.md) command. For example, to make the mount read-only, we would do:
@@ -108,6 +117,7 @@ Mount "dir" now has the following flags
   Enable at startup:  YES
   Persistent:         YES
   Read-only:          YES
+  Integrity mode:     NO
 ```
 
 ### Removing mounts

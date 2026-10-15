@@ -121,6 +121,17 @@ std::optional<FuseCommand::ConfigDelta> loadFuseConfigDelta(const std::map<std::
         configDelta.mReadOnly = (readOnlyStr == "yes");
     }
 
+    std::string integrityStr = getOption(&cloptions, "integrity", "");
+    if (!integrityStr.empty())
+    {
+        if (integrityStr != "yes" && integrityStr != "no")
+        {
+            LOG_err << "Flag \"integrity\" can only be \"yes\" or \"no\"";
+            return {};
+        }
+        configDelta.mIntegrity = (integrityStr == "yes");
+    }
+
     configDelta.mName = getOptionAsOptional(cloptions, "name");
 
     if (!configDelta.isAnyFlagSet())
@@ -10953,8 +10964,9 @@ void MegaCmdExecuter::executecommand(vector<string> words, map<string, int> *clf
         const bool disabled = getFlag(clflags, "disabled");
         const bool transient = getFlag(clflags, "transient");
         const bool readOnly = getFlag(clflags, "read-only");
+        const bool integrity = getFlag(clflags, "integrity");
 
-        FuseCommand::addMount(*api, localPathStr, *node, disabled, transient, readOnly, name);
+        FuseCommand::addMount(*api, localPathStr, *node, disabled, transient, readOnly, integrity, name);
     }
     else if (words[0] == "fuse-remove")
     {
