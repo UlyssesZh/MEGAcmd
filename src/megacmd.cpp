@@ -3410,7 +3410,9 @@ string getHelpStr(const char *command, const HelpFlags& flags = {})
         os << "              name will be \"MEGA Rubbish\"." << endl;
         os << " --read-only  Specifies that the mount should be read-only. Otherwise, the mount is writable." << endl;
         os << " --integrity  Specifies that the mount should be in integrity mode. A file is then downloaded in full and" << endl;
-        os << "              checked, the same way \"get\" checks a download, before it can be read or written." << endl;
+        os << "              checked, the same way \"get\" checks a download, before it can be read or written. This turns" << endl;
+        os << "              off streaming: a large file, such as a video, cannot start playing until it has fully" << endl;
+        os << "              downloaded." << endl;
         os << "              If the check fails, reading or writing the file gives an I/O error. The next try downloads" << endl;
         os << "              it again. Files with changes not uploaded yet are not checked." << endl;
         os << "              Without this flag, files are read as they download and are not checked. The exception is" << endl;

@@ -19,7 +19,9 @@ Options:
               name will be "MEGA Rubbish".
  --read-only  Specifies that the mount should be read-only. Otherwise, the mount is writable.
  --integrity  Specifies that the mount should be in integrity mode. A file is then downloaded in full and
-              checked, the same way "get" checks a download, before it can be read or written.
+              checked, the same way "get" checks a download, before it can be read or written. This turns
+              off streaming: a large file, such as a video, cannot start playing until it has fully
+              downloaded.
               If the check fails, reading or writing the file gives an I/O error. The next try downloads
               it again. Files with changes not uploaded yet are not checked.
               Without this flag, files are read as they download and are not checked. The exception is

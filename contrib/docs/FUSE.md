@@ -28,6 +28,8 @@ common on Linux, is not checked: fetch it with `get`, or use integrity mode.
 A mount in integrity mode checks every file:
 
 - A file is read or written only after it has been downloaded in full and checked.
+- There is no streaming: a large file, such as a video, cannot start playing until it has fully
+  downloaded.
 - If the check fails, reading or writing the file gives an I/O error. The next try downloads it
   again.
 - If it keeps failing, do not turn integrity mode off to read it anyway. Fetch it with `get`, which
