@@ -77,7 +77,7 @@ pipeline {
             steps {
                 // One vcpkg folder per baseline next to the workspace, see build/prepare_vcpkg.sh.
                 // The lock keeps two builds on this node from preparing or cleaning it at once.
-                lock(resource: "megacmd-vcpkg-${env.NODE_NAME}") {
+                lock(resource: "vcpkg-${env.NODE_NAME}") {
                     dir(windows_sources_workspace){
                         script {
                             // Branches older than the script do not have it: take it from develop.
@@ -92,7 +92,7 @@ pipeline {
                                     vcpkg_downloads = line.substring('VCPKG_DOWNLOADS='.length()).trim()
                                 }
                             }
-                            currentBuild.description = "${currentBuild.description} | vcpkg ${vcpkg_commit.substring(0, 10)}"
+                            currentBuild.description = "${currentBuild.description} | vcpkg ${vcpkg_commit.substring(0, 8)}"
                         }
                     }
                     script {

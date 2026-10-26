@@ -1,10 +1,12 @@
 #!/bin/bash
 # Prepares a vcpkg checkout at the builtin-baseline of this repository's vcpkg.json.
 #
-# Each baseline gets its own folder, vcpkg_cmd_<first 10 characters of the commit>,
-# created as a git worktree of a shared clone (vcpkg_cmd_git). A folder never moves to
-# another commit, so the vcpkg tool, its helper scripts and the port versions are always
-# the ones of that baseline, whatever other builds on the machine use.
+# Each baseline gets its own folder, vcpkg_<first 8 characters of the commit>, created
+# as a git worktree of a shared clone (vcpkg_git). A folder never moves to another
+# commit, so the vcpkg tool, its helper scripts and the port versions are always the
+# ones of that baseline, whatever other builds on the machine use. Nothing here is
+# specific to one app: builds of different apps can share the same DIR, as long as
+# they take the same lock.
 #
 # Folders not used for --keep-days days are removed. They are recreated on demand.
 #
@@ -51,10 +53,10 @@ if [ -z "$commit" ]; then
     exit 1
 fi
 
-store="$base/vcpkg_cmd_git"
-root="$base/vcpkg_cmd_${commit:0:10}"
-downloads="$base/vcpkg_cmd_downloads"
-stamp_name=".megacmd-last-used"
+store="$base/vcpkg_git"
+root="$base/vcpkg_${commit:0:8}"
+downloads="$base/vcpkg_downloads"
+stamp_name=".last-used"
 
 if [ "$clean_build_dirs" = 1 ]; then
     log "Removing build folders from $root"
@@ -106,9 +108,9 @@ touch "$root/$stamp_name"
 mkdir -p "$downloads"
 
 # Only folders carrying the stamp were made by this script; anything else is left alone.
-for dir in "$base"/vcpkg_cmd_*; do
+for dir in "$base"/vcpkg_*; do
     name="$(basename "$dir")"
-    [[ "$name" =~ ^vcpkg_cmd_[0-9a-f]{10}$ ]] || continue
+    [[ "$name" =~ ^vcpkg_[0-9a-f]{8}$ ]] || continue
     [ "$dir" = "$root" ] && continue
     [ -f "$dir/$stamp_name" ] || continue
     if [ -n "$(find "$dir/$stamp_name" -mtime +"$keep_days")" ]; then
