@@ -12,7 +12,7 @@ pipeline {
         string(name: 'RELEASE_CANDIDATE_NAME', defaultValue: '', description: 'i.e: RC2, RC3 (only needed if IS_RELEASE_CANDIDATE is true)')
         choice(name: 'ARCHITECTURE', choices: ['64', '32/64'], description: 'To build either for 64 bit or both 32 and 64 bit')
         string(name: 'MEGACMD_BRANCH', defaultValue: "${env.BRANCH_NAME}", description: 'Which version of MEGAcmd should we build? Default is current branch.')
-        string(name: 'SDK_BRANCH', defaultValue: ' ', description: 'Optionally, define a custom SDK branch.')
+        string(name: 'SDK_BRANCH', defaultValue: ' ', description: 'Optionally, define a custom SDK branch. Blank: SDK develop when building develop or master, otherwise the SDK commit pinned by the MEGAcmd branch.')
     }
     environment {
         MEGACMD_BRANCH = "${params.MEGACMD_BRANCH}"
@@ -38,17 +38,21 @@ pipeline {
                 ])
                 script {
                     windows_sources_workspace = WORKSPACE
+                    megacmd_commit = sh(script: "git rev-parse --short=10 HEAD", returnStdout: true).trim()
                     def branchToCheckout = ''
 
                     if (env.SDK_BRANCH && env.SDK_BRANCH != ' ') {
                         branchToCheckout = env.SDK_BRANCH
+                        sdk_source = "SDK_BRANCH=${env.SDK_BRANCH.trim()}"
                         shouldCloneSDK = true
                     } else if (env.MEGACMD_BRANCH in ['develop', 'master']) {
                         branchToCheckout = "develop"
+                        sdk_source = "develop (default)"
                         shouldCloneSDK = true
                     } else {
                         def status = sh(script: "git submodule status", returnStdout: true).trim()
                         branchToCheckout = status.tokenize(' ')[0].substring(1)
+                        sdk_source = "submodule pin"
                     }
                     dir('sdk') {
                         sh "echo Cloning SDK branch ${branchToCheckout}"
@@ -60,7 +64,9 @@ pipeline {
                                 [$class: "UserIdentity", name: "jenkins", email: "jenkins@jenkins"]
                             ]
                         ])
+                        sdk_commit = sh(script: "git rev-parse --short=10 HEAD", returnStdout: true).trim()
                     }
+                    currentBuild.description = "MEGAcmd ${env.MEGACMD_BRANCH} ${megacmd_commit} | SDK ${sdk_source} ${sdk_commit}"
                 }
             }
         }
