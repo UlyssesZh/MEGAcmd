@@ -15,28 +15,33 @@ uploaded. Files the mount checks are downloaded in full too: see "What a mount c
 
 ### What a mount checks
 When you download a file with [`get`](commands/get.md), MEGAcmd checks the whole file against the
-checksum held in its key, and the download fails if they do not match. That check needs every byte,
-so by default it is not done while reading through a mount, which fetches only the parts you use.
-Reads are still encrypted in transit and decrypted with your key; what such a read cannot tell you is
-whether the bytes are the ones that were uploaded.
+checksum held in its key, and the download fails if they do not match. That check needs every byte.
+By default a mount downloads only the parts you read, so it does not check. Reads are still
+encrypted in transit and decrypted with your key. What an unchecked read cannot tell you is whether
+the bytes are the ones that were uploaded.
 
-Files that look like programs, installers, libraries or scripts (for example `.exe`, `.msi`, `.dll`,
-`.sh`, `.py` or `.dmg`) are the exception: a mount always downloads them in full and checks them
-before they can be read or written.
+Files with a program, installer, library or script extension (for example `.exe`, `.msi`, `.dll`,
+`.sh`, `.py` or `.dmg`) are the exception. A mount always downloads them in full and checks them
+before they can be read or written. The mount looks only at the extension. A program without one,
+common on Linux, is not checked: fetch it with `get`, or use integrity mode.
 
-A mount in integrity mode does the same for every file:
+A mount in integrity mode checks every file:
 
 - A file is read or written only after it has been downloaded in full and checked.
-- A file that fails the check cannot be read or written through the mount. It is downloaded again
-  on the next try.
+- If the check fails, reading or writing the file gives an I/O error. The next try downloads it
+  again.
+- If it keeps failing, do not turn integrity mode off to read it anyway. Fetch it with `get`, which
+  tells you whether it fails the check too.
 - A file with changes not uploaded yet is not checked, since its content no longer matches the
   checksum.
 
 Turn it on with `fuse-add --integrity`, or later with `fuse-config --integrity=yes`. On an enabled
-mount, the change applies from the next read or write of each file, including files already open.
+mount, the change applies to the next read or write of each file, including files already open.
+Data already read may still come from the system cache without a check. To be sure every read is
+checked, change it while the mount is disabled, or disable and enable the mount afterwards.
 
-[Webdav and ftp](WEBDAV.md) streaming never check. Before you run or install something from them,
-fetch it with `get` and use that copy.
+[Webdav and ftp](WEBDAV.md) never check files. Before you run or install something from them, fetch
+it with `get` and use that copy.
 
 ## Local cache
 The content read or written through a mount is kept on disk, in the `file-service` folder of the

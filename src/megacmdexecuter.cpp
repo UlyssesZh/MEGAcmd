@@ -84,52 +84,34 @@ std::vector<std::string> resolvewildcard(const std::string& pattern) {
 #endif
 
 #ifdef WITH_FUSE
+// Reads a yes|no option into value. Leaves value unset when the option is not given,
+// and returns false when it holds anything else.
+bool loadYesNoOption(const std::map<std::string, std::string>& cloptions, const char* name, std::optional<bool>& value)
+{
+    const std::string str = getOption(&cloptions, name, "");
+    if (str.empty())
+    {
+        return true;
+    }
+    if (str != "yes" && str != "no")
+    {
+        LOG_err << "Flag \"" << name << "\" can only be \"yes\" or \"no\"";
+        return false;
+    }
+    value = (str == "yes");
+    return true;
+}
+
 std::optional<FuseCommand::ConfigDelta> loadFuseConfigDelta(const std::map<std::string, std::string>& cloptions)
 {
     FuseCommand::ConfigDelta configDelta;
 
-    std::string enableAtStartupStr = getOption(&cloptions, "enable-at-startup", "");
-    if (!enableAtStartupStr.empty())
+    if (!loadYesNoOption(cloptions, "enable-at-startup", configDelta.mEnableAtStartup)
+        || !loadYesNoOption(cloptions, "persistent", configDelta.mPersistent)
+        || !loadYesNoOption(cloptions, "read-only", configDelta.mReadOnly)
+        || !loadYesNoOption(cloptions, "integrity", configDelta.mIntegrity))
     {
-        if (enableAtStartupStr != "yes" && enableAtStartupStr != "no")
-        {
-            LOG_err << "Flag \"enable-at-startup\" can only be \"yes\" or \"no\"";
-            return {};
-        }
-        configDelta.mEnableAtStartup = (enableAtStartupStr == "yes");
-    }
-
-    std::string persistentStr = getOption(&cloptions, "persistent", "");
-    if (!persistentStr.empty())
-    {
-        if (persistentStr != "yes" && persistentStr != "no")
-        {
-            LOG_err << "Flag \"persistent\" can only be \"yes\" or \"no\"";
-            return {};
-        }
-        configDelta.mPersistent = (persistentStr == "yes");
-    }
-
-    std::string readOnlyStr = getOption(&cloptions, "read-only", "");
-    if (!readOnlyStr.empty())
-    {
-        if (readOnlyStr != "yes" && readOnlyStr != "no")
-        {
-            LOG_err << "Flag \"read-only\" can only be \"yes\" or \"no\"";
-            return {};
-        }
-        configDelta.mReadOnly = (readOnlyStr == "yes");
-    }
-
-    std::string integrityStr = getOption(&cloptions, "integrity", "");
-    if (!integrityStr.empty())
-    {
-        if (integrityStr != "yes" && integrityStr != "no")
-        {
-            LOG_err << "Flag \"integrity\" can only be \"yes\" or \"no\"";
-            return {};
-        }
-        configDelta.mIntegrity = (integrityStr == "yes");
+        return {};
     }
 
     configDelta.mName = getOptionAsOptional(cloptions, "name");
@@ -10950,6 +10932,17 @@ void MegaCmdExecuter::executecommand(vector<string> words, map<string, int> *clf
             LOG_err << "Path cannot be empty";
             LOG_err << "      " << getUsageStr("fuse-add");
             return;
+        }
+
+        // fuse-config takes these as --flag=yes|no. Here they are plain flags, so a value would be ignored.
+        for (const char* flag : {"read-only", "integrity"})
+        {
+            if (cloptions->count(flag))
+            {
+                setCurrentThreadOutCode(MCMD_EARGS);
+                LOG_err << "--" << flag << " takes no value in fuse-add. To change it later, use fuse-config.";
+                return;
+            }
         }
 
         std::unique_ptr<MegaNode> node = nodebypath(remotePathStr.c_str());

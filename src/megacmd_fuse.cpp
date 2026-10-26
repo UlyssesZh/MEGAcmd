@@ -19,7 +19,8 @@ std::string_view getDisclaimer()
 {
     return "Disclaimer:\n"
            "    - Files are downloaded as you read them. A file does not have to be complete before it can be opened, "
-           "and only the parts you read are kept on disk.\n"
+           "and only the parts you read are kept on disk. Files the mount checks are the exception: they are downloaded "
+           "in full before they can be read (see the last point).\n"
            "    - That content is kept in a local cache in the MEGAcmd configuration folder, shared with webdav streaming. "
            "Make sure you have enough available space in your hard drive. The cache is cleaned up on a timer: see the "
            "file_service_reclaim_* keys of \"configure\" and \"help --streaming\".\n"
@@ -27,10 +28,11 @@ std::string_view getDisclaimer()
            "your last write to it, and is in MEGA only once that upload finishes.\n"
            "    - Stopping the MEGAcmd server is safe, pending uploads resume on the next start. Logging out is not: "
            "anything not uploaded yet is discarded.\n"
-           "    - By default, a file read through a mount is not checked against the whole-file checksum the way \"get\" "
-           "checks a download, because that check needs the whole file and a mount reads only the parts you use. Files "
-           "that look like programs, installers, libraries or scripts are always checked. To check every file, use a "
-           "mount in integrity mode: see \"fuse-add --help\" and \"help --streaming\".";
+           "    - By default, a mount does not check files the way \"get\" checks a download. That check needs the whole "
+           "file, and a mount downloads only the parts you read. Files with a program, installer, library or script "
+           "extension are always checked. To check every file, add the mount with --integrity, or run "
+           "\"fuse-config --integrity=yes\". Otherwise, fetch any other program you run or install with \"get\", for "
+           "example one with no extension. See \"help --streaming\".";
 }
 
 std::string_view getBetaMsg()

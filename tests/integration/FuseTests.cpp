@@ -223,7 +223,11 @@ TEST_F(FuseTests, IntegrityModeFlag)
     // Windows expects mount dir to not exist
     fs::remove_all(mountDirLocal());
 #endif
-    auto result = executeInClient({"fuse-add", "--disabled", mountDirLocal(), mountDirCloud()});
+    auto result = executeInClient({"fuse-add", "--disabled", "--integrity=yes", mountDirLocal(), mountDirCloud()});
+    ASSERT_FALSE(result.ok());
+    EXPECT_THAT(result.err(), testing::HasSubstr("--integrity takes no value in fuse-add"));
+
+    result = executeInClient({"fuse-add", "--disabled", mountDirLocal(), mountDirCloud()});
     ASSERT_TRUE(result.ok());
 
     result = executeInClient({"fuse-show", mountDirLocal()});
@@ -242,6 +246,15 @@ TEST_F(FuseTests, IntegrityModeFlag)
     ASSERT_FALSE(result.ok());
     EXPECT_THAT(result.err(), testing::HasSubstr("Flag \"integrity\" can only be \"yes\" or \"no\""));
 
+    // Neither the rejected value nor a change to another flag touches the setting.
+    result = executeInClient({"fuse-config", "--read-only=yes", mountDirLocal()});
+    ASSERT_TRUE(result.ok());
+    EXPECT_THAT(result.out(), testing::ContainsRegex("Integrity mode:\\s*YES"));
+
+    result = executeInClient({"fuse-config", "--integrity=no", mountDirLocal()});
+    ASSERT_TRUE(result.ok());
+    EXPECT_THAT(result.out(), testing::ContainsRegex("Integrity mode:\\s*NO"));
+
     result = executeInClient({"fuse-remove", mountDirLocal()});
     ASSERT_TRUE(result.ok());
 
@@ -253,11 +266,13 @@ TEST_F(FuseTests, IntegrityModeFlag)
     EXPECT_THAT(result.out(), testing::ContainsRegex("Integrity mode:\\s*YES"));
 }
 
+// A good file reads back the same with or without the check, so this shows the check lets a good
+// file through, not that it ran. .txt is not a program extension: only integrity mode checks it.
 TEST_F(FuseTests, ReadInIntegrityMode)
 {
     const std::string filename = "integrity_mode_file.txt";
 
-    // Spans several chunks, so the check covers more than one chunk MAC.
+    // Spans two chunks, so the check covers more than one chunk MAC.
     std::string content;
     for (int i = 0; content.size() < 300 * 1024; ++i)
     {
