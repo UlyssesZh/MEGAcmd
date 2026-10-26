@@ -3409,15 +3409,11 @@ string getHelpStr(const char *command, const HelpFlags& flags = {})
         os << "              drive, the mount's name will be \"MEGA\". If remotePath specifies the rubbish bin, the mount's" << endl;
         os << "              name will be \"MEGA Rubbish\"." << endl;
         os << " --read-only  Specifies that the mount should be read-only. Otherwise, the mount is writable." << endl;
-        os << " --integrity  Specifies that the mount should be in integrity mode. A file is then downloaded in full and" << endl;
-        os << "              checked, the same way \"get\" checks a download, before it can be read or written. This turns" << endl;
-        os << "              off streaming: a large file, such as a video, cannot start playing until it has fully" << endl;
-        os << "              downloaded." << endl;
+        os << " --integrity  Turns on integrity mode: the mount checks every file against its checksum, as \"get\" does." << endl;
+        os << "              A file is downloaded in full and checked before it can be read or written. This turns off" << endl;
+        os << "              streaming: a video cannot start playing until it has fully downloaded." << endl;
         os << "              If the check fails, reading or writing the file gives an I/O error. The next try downloads" << endl;
         os << "              it again. Files with changes not uploaded yet are not checked." << endl;
-        os << "              Without this flag, files are read as they download and are not checked. The exception is" << endl;
-        os << "              files with a program, installer, library or script extension (for example .exe, .msi," << endl;
-        os << "              .dll, .sh, .py or .dmg): those are always checked." << endl;
         os << " --transient  Specifies that the mount should be transient, meaning it will be lost on restart." << endl;
         os << "              Otherwise, the mount is persistent, meaning it will remain across on restarts." << endl;
         os << " --disabled   Specifies that the mount should not enabled after being added, and must be enabled manually. See fuse-enable." << endl;
@@ -3501,11 +3497,9 @@ string getHelpStr(const char *command, const HelpFlags& flags = {})
         os << " --persistent=yes|no          Controls whether or not the mount is saved across restarts." << endl;
         os << " --read-only=yes|no           Controls whether the mount is read-only or writable." << endl;
         os << " --integrity=yes|no           Controls whether the mount is in integrity mode (see \"fuse-add --help\")." << endl;
-        os << "                              On an enabled mount, the change applies to the next read or write of each" << endl;
-        os << "                              file, including files that are already open. Data already read may still" << endl;
-        os << "                              come from the system cache without a check. To be sure every read is" << endl;
-        os << "                              checked, change it while the mount is disabled, or disable and enable the" << endl;
-        os << "                              mount afterwards." << endl;
+        os << "                              On an enabled mount, data already read may still come from the system" << endl;
+        os << "                              cache without a check. To be sure every read is checked, change it while" << endl;
+        os << "                              the mount is disabled, or disable and enable the mount afterwards." << endl;
         os << endl;
         os << "Note: " << FuseCommand::getBetaMsg() << endl;
     }
@@ -3816,10 +3810,10 @@ void executecommand(const char* ptr)
             OUTSTREAM << " whether the bytes are the ones that were uploaded." << endl;
             OUTSTREAM << " This applies to webdav and ftp. For anything you are going to run or install from them," << endl;
             OUTSTREAM << " fetch it with \"" << prefix << "get\" and use that copy." << endl;
-            OUTSTREAM << " FUSE mounts do not check by default either. The exception is files with a program, installer," << endl;
-            OUTSTREAM << " library or script extension (for example .exe, .msi, .dll, .sh, .py or .dmg): a mount downloads" << endl;
-            OUTSTREAM << " those in full and checks them before they can be read. A mount looks only at the extension, so" << endl;
-            OUTSTREAM << " a program without one, common on Linux, is not checked: fetch it with \"" << prefix << "get\"." << endl;
+            OUTSTREAM << " FUSE mounts do not check by default either, except files with a program, installer, library" << endl;
+            OUTSTREAM << " or script extension (for example .exe, .msi, .dll, .sh, .py or .dmg). A mount downloads those" << endl;
+            OUTSTREAM << " in full and checks them first. Only the extension counts, so a program with no extension is" << endl;
+            OUTSTREAM << " not checked: fetch it with \"" << prefix << "get\"." << endl;
             OUTSTREAM << " A mount in integrity mode checks every file (see \"" << prefix << "fuse-add --help\" and" << endl;
             OUTSTREAM << " \"" << prefix << "fuse-config --help\")." << endl;
             OUTSTREAM << endl;

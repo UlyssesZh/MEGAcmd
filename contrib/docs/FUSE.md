@@ -11,19 +11,20 @@ soon as the bytes it asked for have arrived, and reading from one point keeps th
 forward while you keep reading. Only the parts you read are kept on disk.
 
 A file you modify is the exception. The rest of it is downloaded before the new version can be
-uploaded. Files the mount checks are downloaded in full too: see "What a mount checks" below.
+uploaded. Some other files are downloaded in full before you can read them: see "What a mount
+checks" below.
 
 ### What a mount checks
 When you download a file with [`get`](commands/get.md), MEGAcmd checks the whole file against the
-checksum held in its key, and the download fails if they do not match. That check needs every byte.
+checksum held in its key. If they do not match, the download fails. That check needs every byte.
 By default a mount downloads only the parts you read, so it does not check. Reads are still
-encrypted in transit and decrypted with your key. What an unchecked read cannot tell you is whether
-the bytes are the ones that were uploaded.
+encrypted in transit and decrypted with your key. But an unchecked read cannot tell you whether the
+bytes are the ones that were uploaded.
 
 Files with a program, installer, library or script extension (for example `.exe`, `.msi`, `.dll`,
 `.sh`, `.py` or `.dmg`) are the exception. A mount always downloads them in full and checks them
-before they can be read or written. The mount looks only at the extension. A program without one,
-common on Linux, is not checked: fetch it with `get`, or use integrity mode.
+before they can be read or written. The mount looks only at the extension. A program with no
+extension, common on Linux, is not checked: fetch it with `get`, or use integrity mode.
 
 A mount in integrity mode checks every file:
 
@@ -38,9 +39,8 @@ A mount in integrity mode checks every file:
   checksum.
 
 Turn it on with `fuse-add --integrity`, or later with `fuse-config --integrity=yes`. On an enabled
-mount, the change applies to the next read or write of each file, including files already open.
-Data already read may still come from the system cache without a check. To be sure every read is
-checked, change it while the mount is disabled, or disable and enable the mount afterwards.
+mount, data already read may still come from the system cache without a check. To be sure every
+read is checked, change it while the mount is disabled, or disable and enable the mount afterwards.
 
 [Webdav and ftp](WEBDAV.md) never check files. Before you run or install something from them, fetch
 it with `get` and use that copy.
