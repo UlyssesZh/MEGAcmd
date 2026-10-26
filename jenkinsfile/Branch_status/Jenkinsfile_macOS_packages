@@ -67,16 +67,41 @@ pipeline {
             }
         }
         stage ('Build macOS packages'){
-            environment{
-                VCPKGPATH = "${env.HOME}/jenkins/vcpkg"
-            }
             steps {
-                dir(macos_sources_workspace + '/build'){
-                    script {
-                        def commonArgs = params.IS_RELEASE_CANDIDATE == true ? "--build --create-dmg" : "--build"
-                        sh "./installer_mac.sh ${commonArgs} --arch universal"
+                // One vcpkg folder per baseline next to the workspace, see build/prepare_vcpkg.sh.
+                // The lock keeps two builds on this node from preparing or cleaning it at once.
+                lock(resource: "megacmd-vcpkg-${env.NODE_NAME}") {
+                    dir(macos_sources_workspace){
+                        script {
+                            // Branches older than the script do not have it: take it from develop.
+                            sh "test -f build/prepare_vcpkg.sh || git show origin/develop:build/prepare_vcpkg.sh > build/prepare_vcpkg.sh"
+                            def vcpkgInfo = sh(script: "bash build/prepare_vcpkg.sh", returnStdout: true).trim()
+                            for (line in vcpkgInfo.readLines()) {
+                                if (line.startsWith('VCPKG_ROOT=')) {
+                                    vcpkg_root = line.substring('VCPKG_ROOT='.length()).trim()
+                                } else if (line.startsWith('VCPKG_COMMIT=')) {
+                                    vcpkg_commit = line.substring('VCPKG_COMMIT='.length()).trim()
+                                } else if (line.startsWith('VCPKG_DOWNLOADS=')) {
+                                    vcpkg_downloads = line.substring('VCPKG_DOWNLOADS='.length()).trim()
+                                }
+                            }
+                            currentBuild.description = "${currentBuild.description} | vcpkg ${vcpkg_commit.substring(0, 10)}"
+                        }
                     }
-
+                    script {
+                        try {
+                            withEnv(["VCPKGPATH=${vcpkg_root}", "VCPKG_DOWNLOADS=${vcpkg_downloads}"]) {
+                                dir(macos_sources_workspace + '/build'){
+                                    def commonArgs = params.IS_RELEASE_CANDIDATE == true ? "--build --create-dmg" : "--build"
+                                    sh "./installer_mac.sh ${commonArgs} --arch universal"
+                                }
+                            }
+                        } finally {
+                            dir(macos_sources_workspace){
+                                sh "bash build/prepare_vcpkg.sh --clean-build-dirs"
+                            }
+                        }
+                    }
                 }
             }
         }
