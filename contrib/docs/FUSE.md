@@ -11,7 +11,7 @@ soon as the bytes it asked for have arrived, and reading from one point keeps th
 forward while you keep reading. Only the parts you read are kept on disk.
 
 A file you modify is the exception. The rest of it is downloaded before the new version can be
-uploaded.
+uploaded. Files the mount checks are downloaded in full too: see "What a mount checks" below.
 
 ### What a mount checks
 When you download a file with [`get`](commands/get.md), MEGAcmd checks the whole file against the
@@ -20,13 +20,20 @@ so by default it is not done while reading through a mount, which fetches only t
 Reads are still encrypted in transit and decrypted with your key; what such a read cannot tell you is
 whether the bytes are the ones that were uploaded.
 
-Files that look like programs or installers (for example `.exe`, `.msi`, `.sh` or `.dmg`) are the
-exception: a mount always downloads them in full and checks them before they can be read.
+Files that look like programs, installers, libraries or scripts (for example `.exe`, `.msi`, `.dll`,
+`.sh`, `.py` or `.dmg`) are the exception: a mount always downloads them in full and checks them
+before they can be read or written.
 
-A mount in integrity mode does the same for every file. A file is read or written only after it
-has been downloaded in full and checked. A file that fails the check cannot be read or written
-through the mount. Turn it on with `fuse-add --integrity`, or later with
-`fuse-config --integrity=yes`.
+A mount in integrity mode does the same for every file:
+
+- A file is read or written only after it has been downloaded in full and checked.
+- A file that fails the check cannot be read or written through the mount. It is downloaded again
+  on the next try.
+- A file with changes not uploaded yet is not checked, since its content no longer matches the
+  checksum.
+
+Turn it on with `fuse-add --integrity`, or later with `fuse-config --integrity=yes`. On an enabled
+mount, the change applies from the next read or write of each file, including files already open.
 
 [Webdav and ftp](WEBDAV.md) streaming never check. Before you run or install something from them,
 fetch it with `get` and use that copy.

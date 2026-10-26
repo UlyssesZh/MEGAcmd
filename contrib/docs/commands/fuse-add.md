@@ -20,9 +20,11 @@ Options:
  --read-only  Specifies that the mount should be read-only. Otherwise, the mount is writable.
  --integrity  Specifies that the mount should be in integrity mode. A file is then read or written only after it has
               been downloaded in full and checked against the checksum held in its key, the way "get" checks a
-              download. A file that fails the check cannot be read or written through the mount.
+              download. A file that fails the check cannot be read or written through the mount, and is
+              downloaded again on the next try. Files with changes not uploaded yet are not checked.
               Otherwise, files are read as they download and are not checked, except files that look like
-              programs or installers (for example .exe, .msi, .sh or .dmg), which are always checked.
+              programs, installers, libraries or scripts (for example .exe, .msi, .dll, .sh, .py or .dmg),
+              which are always checked.
  --transient  Specifies that the mount should be transient, meaning it will be lost on restart.
               Otherwise, the mount is persistent, meaning it will remain across on restarts.
  --disabled   Specifies that the mount should not enabled after being added, and must be enabled manually. See fuse-enable.
@@ -33,7 +35,7 @@ Disclaimer:
     - That content is kept in a local cache in the MEGAcmd configuration folder, shared with webdav streaming. Make sure you have enough available space in your hard drive. The cache is cleaned up on a timer: see the file_service_reclaim_* keys of "configure" and "help --streaming".
     - File writes are deferred. A file you write in the mount point starts uploading at least 30 seconds after your last write to it, and is in MEGA only once that upload finishes.
     - Stopping the MEGAcmd server is safe, pending uploads resume on the next start. Logging out is not: anything not uploaded yet is discarded.
-    - By default, a file read through a mount is not checked against the whole-file checksum the way "get" checks a download, because that check needs the whole file and a mount reads only the parts you use. Files that look like programs or installers are always checked. To check every file, use a mount in integrity mode: see "fuse-add --help" and "help --streaming".
+    - By default, a file read through a mount is not checked against the whole-file checksum the way "get" checks a download, because that check needs the whole file and a mount reads only the parts you use. Files that look like programs, installers, libraries or scripts are always checked. To check every file, use a mount in integrity mode: see "fuse-add --help" and "help --streaming".
 
 FUSE commands are in early BETA. They are not available in macOS. If you experience any issues, please contact support@mega.io.
 </pre>

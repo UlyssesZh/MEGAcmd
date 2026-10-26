@@ -14,9 +14,13 @@
  */
 #ifdef WITH_FUSE
 
+#include <cerrno>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <system_error>
+#include <thread>
 
 #include "TestUtils.h"
 #include "MegaCmdTestingTools.h"
@@ -278,9 +282,23 @@ TEST_F(FuseTests, ReadInIntegrityMode)
     ASSERT_TRUE(result.ok());
     EXPECT_THAT(result.out(), testing::HasSubstr("Enabled mount"));
 
+    // A file uploaded just before the mount was enabled can take a while to show in it.
+    const fs::path mountedFile = mountDirLocalPath() / filename;
+    bool visible = false;
+    for (int i = 0; i < 600 && !visible; ++i)
     {
-        std::ifstream file(mountDirLocalPath() / filename, std::ios::binary);
-        ASSERT_TRUE(file.is_open());
+        std::error_code ec;
+        visible = fs::exists(mountedFile, ec);
+        if (!visible)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+    }
+    ASSERT_TRUE(visible) << mountedFile << " did not show in the mount";
+
+    {
+        std::ifstream file(mountedFile, std::ios::binary);
+        ASSERT_TRUE(file.is_open()) << std::error_code(errno, std::generic_category()).message();
 
         const std::string readContent((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
         EXPECT_EQ(readContent.size(), content.size());

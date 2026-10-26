@@ -3411,9 +3411,11 @@ string getHelpStr(const char *command, const HelpFlags& flags = {})
         os << " --read-only  Specifies that the mount should be read-only. Otherwise, the mount is writable." << endl;
         os << " --integrity  Specifies that the mount should be in integrity mode. A file is then read or written only after it has" << endl;
         os << "              been downloaded in full and checked against the checksum held in its key, the way \"get\" checks a" << endl;
-        os << "              download. A file that fails the check cannot be read or written through the mount." << endl;
+        os << "              download. A file that fails the check cannot be read or written through the mount, and is" << endl;
+        os << "              downloaded again on the next try. Files with changes not uploaded yet are not checked." << endl;
         os << "              Otherwise, files are read as they download and are not checked, except files that look like" << endl;
-        os << "              programs or installers (for example .exe, .msi, .sh or .dmg), which are always checked." << endl;
+        os << "              programs, installers, libraries or scripts (for example .exe, .msi, .dll, .sh, .py or .dmg)," << endl;
+        os << "              which are always checked." << endl;
         os << " --transient  Specifies that the mount should be transient, meaning it will be lost on restart." << endl;
         os << "              Otherwise, the mount is persistent, meaning it will remain across on restarts." << endl;
         os << " --disabled   Specifies that the mount should not enabled after being added, and must be enabled manually. See fuse-enable." << endl;
@@ -3809,10 +3811,10 @@ void executecommand(const char* ptr)
             OUTSTREAM << " whether the bytes are the ones that were uploaded." << endl;
             OUTSTREAM << " This applies to webdav and ftp. For anything you are going to run or install from them," << endl;
             OUTSTREAM << " fetch it with \"" << prefix << "get\" and use that copy." << endl;
-            OUTSTREAM << " FUSE mounts read the same way by default, except for files that look like programs or" << endl;
-            OUTSTREAM << " installers (for example .exe, .msi, .sh or .dmg): those are downloaded in full and checked" << endl;
-            OUTSTREAM << " before they can be read. A mount in integrity mode does this for every file" << endl;
-            OUTSTREAM << " (see \"" << prefix << "fuse-add --help\" and \"" << prefix << "fuse-config --help\")." << endl;
+            OUTSTREAM << " FUSE mounts read the same way by default, except for files that look like programs," << endl;
+            OUTSTREAM << " installers, libraries or scripts (for example .exe, .msi, .dll, .sh, .py or .dmg): those are" << endl;
+            OUTSTREAM << " downloaded in full and checked before they can be read. A mount in integrity mode does this" << endl;
+            OUTSTREAM << " for every file (see \"" << prefix << "fuse-add --help\" and \"" << prefix << "fuse-config --help\")." << endl;
             OUTSTREAM << endl;
             OUTSTREAM << "How the disk cache is cleaned up:" << endl;
             OUTSTREAM << " A cleanup runs on a timer. The first one runs file_service_reclaim_delay seconds after login," << endl;

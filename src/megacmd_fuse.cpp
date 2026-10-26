@@ -29,8 +29,8 @@ std::string_view getDisclaimer()
            "anything not uploaded yet is discarded.\n"
            "    - By default, a file read through a mount is not checked against the whole-file checksum the way \"get\" "
            "checks a download, because that check needs the whole file and a mount reads only the parts you use. Files "
-           "that look like programs or installers are always checked. To check every file, use a mount in integrity "
-           "mode: see \"fuse-add --help\" and \"help --streaming\".";
+           "that look like programs, installers, libraries or scripts are always checked. To check every file, use a "
+           "mount in integrity mode: see \"fuse-add --help\" and \"help --streaming\".";
 }
 
 std::string_view getBetaMsg()
