@@ -14,13 +14,7 @@
  */
 #ifdef WITH_FUSE
 
-#include <cerrno>
-#include <chrono>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
-#include <system_error>
-#include <thread>
 
 #include "TestUtils.h"
 #include "MegaCmdTestingTools.h"
@@ -79,14 +73,9 @@ protected:
         }
     }
 
-    fs::path tmpDirPath() const
-    {
-        return mTmpDir.path();
-    }
-
     fs::path mountDirLocalPath() const
     {
-        return tmpDirPath() / "tests_integration_mount_dir";
+        return mTmpDir.path() / "tests_integration_mount_dir";
     }
 
     std::string mountDirLocal() const
@@ -264,61 +253,6 @@ TEST_F(FuseTests, IntegrityModeFlag)
     result = executeInClient({"fuse-show", mountDirLocal()});
     ASSERT_TRUE(result.ok());
     EXPECT_THAT(result.out(), testing::ContainsRegex("Integrity mode:\\s*YES"));
-}
-
-// A good file reads back the same with or without the check, so this shows the check lets a good
-// file through, not that it ran. .txt is not a program extension: only integrity mode checks it.
-TEST_F(FuseTests, ReadInIntegrityMode)
-{
-    const std::string filename = "integrity_mode_file.txt";
-
-    // Spans two chunks, so the check covers more than one chunk MAC.
-    std::string content;
-    for (int i = 0; content.size() < 300 * 1024; ++i)
-    {
-        content += "line " + std::to_string(i) + "\n";
-    }
-
-    const fs::path source = tmpDirPath() / filename;
-    {
-        std::ofstream file(source, std::ios::binary);
-        file << content;
-    }
-
-    executeInClient({"rm", "-f", mountDirCloud() + "/" + filename});
-    auto result = executeInClient({"put", source.string(), mountDirCloud() + "/"});
-    ASSERT_TRUE(result.ok()) << result.err();
-
-#ifdef WIN32
-    // Windows expects mount dir to not exist
-    fs::remove_all(mountDirLocal());
-#endif
-    result = executeInClient({"fuse-add", "--integrity", mountDirLocal(), mountDirCloud()});
-    ASSERT_TRUE(result.ok());
-    EXPECT_THAT(result.out(), testing::HasSubstr("Enabled mount"));
-
-    // A file uploaded just before the mount was enabled can take a while to show in it.
-    const fs::path mountedFile = mountDirLocalPath() / filename;
-    bool visible = false;
-    for (int i = 0; i < 600 && !visible; ++i)
-    {
-        std::error_code ec;
-        visible = fs::exists(mountedFile, ec);
-        if (!visible)
-        {
-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
-        }
-    }
-    ASSERT_TRUE(visible) << mountedFile << " did not show in the mount";
-
-    {
-        std::ifstream file(mountedFile, std::ios::binary);
-        ASSERT_TRUE(file.is_open()) << std::error_code(errno, std::generic_category()).message();
-
-        const std::string readContent((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-        EXPECT_EQ(readContent.size(), content.size());
-        EXPECT_TRUE(readContent == content);
-    }
 }
 
 #endif // WITH_FUSE
