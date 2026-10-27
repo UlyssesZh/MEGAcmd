@@ -3617,10 +3617,23 @@ void executecommand(const char* ptr)
         {
             words.erase(++words.begin());
         }
+        // --raw: values separated by 0x1F and never quoted, so that the caller can read them as data
+        bool raw = words.size() >= 2 && words[1] == "--raw";
+        if (raw)
+        {
+            words.erase(++words.begin());
+        }
         if (words.size() < 3) words.push_back("");
         vector<string> wordstocomplete(words.begin()+1,words.end());
         setCurrentThreadLine(wordstocomplete);
-        OUTSTREAM << getListOfCompletionValues(wordstocomplete);
+        if (raw)
+        {
+            OUTSTREAM << getListOfCompletionValues(wordstocomplete, (char)0x1F, "");
+        }
+        else
+        {
+            OUTSTREAM << getListOfCompletionValues(wordstocomplete);
+        }
         return;
     }
 

@@ -39,24 +39,34 @@ _megacmd()
 	fi
 	
 	COMPREPLY=""
-	opts="$(mega-exec completion ${linetoexec/#mega-/} 2>/dev/null)"
+	opts="$(mega-exec completion --raw ${linetoexec/#mega-/} 2>/dev/null)"
 	if [ $? -ne 0 ]; then
 		COMPREPLY=""
 		return $?
 	fi
 
-	opts=$(echo "${opts/\`/\\\`}")
-	opts=$(echo "${opts/\|/\\\|}")
+	# values come separated by 0x1F, and are names from the cloud: read them as data, never as code
+	local aOPTS value closeandquote="'\\''"
+	aOPTS=()
+	IFS=$'\x1f' read -r -d '' -a aOPTS < <(printf '%s' "$opts")
 
-	declare -a "aOPTS=(${opts})" || declare -a 'aOPTS=(${opts})'
-
-	#escape characters that need to be scaped
-	for a in `seq 0 $(( ${#aOPTS[@]} -1 ))`; do
-		if [[ $lasta != "\""* ]] && [[ $lasta != "'"* ]]; then
-			COMPREPLY[$a]=$( echo ${aOPTS[$a]} | sed "s#\([ \!;:\|\`\(\)\<\>\"\'\\]\)#\\\\\1#g") #OK
+	#escape what the shell would interpret once the value is in the command line
+	COMPREPLY=()
+	for value in "${aOPTS[@]}"; do
+		if [[ $lasta == "\""* ]]; then
+			value="${value//\\/\\\\}"
+			value="${value//\$/\\\$}"
+			value="${value//\`/\\\`}"
+			value="${value//\"/\\\"}"
+		elif [[ $lasta == "'"* ]]; then
+			value="${value//\'/$closeandquote}"
 		else
-			COMPREPLY[$a]="${aOPTS[$a]}"
+			printf -v value '%q' "$value"
+			if [[ $value != "\$'"* ]]; then
+				value="${value//:/\\:}"
+			fi
 		fi
+		COMPREPLY+=("$value")
 	done
 
 	for i in "${COMPREPLY[@]}"; do
