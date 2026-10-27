@@ -46,19 +46,44 @@ _megacmd()
 	fi
 
 	# values come separated by 0x1F, and are names from the cloud: read them as data, never as code
-	local aOPTS value closeandquote="'\\''"
+	local aOPTS value closeandquote="'\\''" outofquotesbang='"\!"'
 	aOPTS=()
 	IFS=$'\x1f' read -r -d '' -a aOPTS < <(printf '%s' "$opts")
+
+	#a lone space, then the typed word, is how the server says there is nothing to offer:
+	#two values with no common start make readline insert nothing, and not fall back to local files
+	if [[ ${#aOPTS[@]} -le 2 && ${aOPTS[0]} == " " ]]; then
+		COMPREPLY=("" " ")
+		return 0
+	fi
+
+	#which quote is open at the cursor, where readline puts the completion
+	local prefix="${COMP_LINE:0:COMP_POINT}" openquote="" c i
+	for (( i=0; i<${#prefix}; i++ )); do
+		c="${prefix:i:1}"
+		if [[ -z $openquote ]]; then
+			if [[ $c == "\\" ]]; then
+				i=$((i+1))
+			elif [[ $c == "\"" || $c == "'" ]]; then
+				openquote="$c"
+			fi
+		elif [[ $openquote == "\"" && $c == "\\" ]]; then
+			i=$((i+1))
+		elif [[ $c == "$openquote" ]]; then
+			openquote=""
+		fi
+	done
 
 	#escape what the shell would interpret once the value is in the command line
 	COMPREPLY=()
 	for value in "${aOPTS[@]}"; do
-		if [[ $lasta == "\""* ]]; then
+		if [[ $openquote == "\"" ]]; then
 			value="${value//\\/\\\\}"
 			value="${value//\$/\\\$}"
 			value="${value//\`/\\\`}"
 			value="${value//\"/\\\"}"
-		elif [[ $lasta == "'"* ]]; then
+			value="${value//!/$outofquotesbang}"
+		elif [[ $openquote == "'" ]]; then
 			value="${value//\'/$closeandquote}"
 		else
 			printf -v value '%q' "$value"
