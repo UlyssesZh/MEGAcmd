@@ -32,6 +32,9 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <libproc.h> // proc_pidpath
+#endif
 #endif
 
 #include <algorithm>
@@ -1115,6 +1118,20 @@ std::string getCurrentExecPath()
     int ch = readlink(_link.c_str(),proc,PATH_MAX);
     if (ch != -1) {
         proc[ch] = 0;
+        path = proc;
+        std::string::size_type t = path.find_last_of("/");
+        path = path.substr(0,t);
+    }
+
+    return path;
+}
+#elif defined(__APPLE__)
+std::string getCurrentExecPath()
+{
+    std::string path = ".";
+    char proc[PROC_PIDPATHINFO_MAXSIZE];
+    if (proc_pidpath(getpid(), proc, sizeof(proc)) > 0)
+    {
         path = proc;
         std::string::size_type t = path.find_last_of("/");
         path = path.substr(0,t);
