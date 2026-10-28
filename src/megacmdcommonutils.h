@@ -351,7 +351,7 @@ void sleepMilliSeconds(long microseconds);
  */
 bool isValidEmail(const std::string &email);
 
-#if defined(__linux__) || defined(__APPLE__)
+#ifdef __linux__
 std::string getCurrentExecPath();
 #endif
 

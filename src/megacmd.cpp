@@ -4123,10 +4123,16 @@ bool restartServer()
 #else
     // argv[0] may be a bare name found through PATH, which execv does not search
     string executable = mcmdMainArgv[0];
-#if defined(__linux__) || defined(__APPLE__)
+#ifdef __linux__
     if (executable.find("/") != 0)
     {
         executable.insert(0, getCurrentExecPath()+"/");
+    }
+#elif defined(__APPLE__)
+    // Not the running binary's own path: the updater has moved it to its backup folder
+    if (executable.find("/") != 0)
+    {
+        executable = "/Applications/MEGAcmd.app/Contents/MacOS/mega-cmd";
     }
 #endif
     string parentpidstr = std::to_string(getpid());
