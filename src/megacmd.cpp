@@ -4462,6 +4462,7 @@ static bool process_line(const std::string_view line)
                 else if (restartRequired)
                 {
                     LOG_err << "The update was applied, but MEGAcmd could not restart itself. Restart MEGAcmd to use the new version.";
+                    setCurrentThreadOutCode(MCMD_EUNEXPECTED);
                     return false;
                 }
                 else
