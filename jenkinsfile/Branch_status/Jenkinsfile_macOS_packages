@@ -69,7 +69,9 @@ pipeline {
         stage ('Build macOS packages'){
             steps {
                 // One vcpkg folder per baseline next to the workspace, see build/prepare_vcpkg.sh.
-                // The lock keeps two builds on this node from preparing or cleaning it at once.
+                // The script takes its own lock, and vcpkg locks buildtrees and packages while it
+                // installs, so this one is not needed for safety: it only keeps two builds on this
+                // node from competing for the machine.
                 lock(resource: "vcpkg-${env.NODE_NAME}") {
                     dir(macos_sources_workspace){
                         script {
@@ -83,7 +85,12 @@ pipeline {
                                     vcpkg_commit = line.substring('VCPKG_COMMIT='.length()).trim()
                                 } else if (line.startsWith('VCPKG_DOWNLOADS=')) {
                                     vcpkg_downloads = line.substring('VCPKG_DOWNLOADS='.length()).trim()
+                                } else if (line.startsWith('VCPKG_LEASE=')) {
+                                    vcpkg_lease = line.substring('VCPKG_LEASE='.length()).trim()
                                 }
+                            }
+                            if (!vcpkg_root || !vcpkg_commit) {
+                                error "build/prepare_vcpkg.sh did not print VCPKG_ROOT and VCPKG_COMMIT"
                             }
                             currentBuild.description = "${currentBuild.description} | vcpkg ${vcpkg_commit.substring(0, 8)}"
                         }
@@ -98,7 +105,7 @@ pipeline {
                             }
                         } finally {
                             dir(macos_sources_workspace){
-                                sh "bash build/prepare_vcpkg.sh --clean-build-dirs"
+                                sh "bash build/prepare_vcpkg.sh --clean-build-dirs --lease ${vcpkg_lease}"
                             }
                         }
                     }
