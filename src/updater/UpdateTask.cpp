@@ -882,7 +882,7 @@ bool UpdateTask::fileExist(const char *path)
 
 void UpdateTask::addToSignature(const char* bytes, size_t length)
 {
-    signatureChecker->add(bytes, int(length));
+    signatureChecker->add(bytes, length);
 }
 
 void UpdateTask::initSignature()
@@ -1071,36 +1071,26 @@ bool UpdateTask::alreadyExists(string absolutePath, string fileSignature)
         updatePublicKey = getenv("MEGA_UPDATE_PUBLIC_KEY");
     }
     SignatureChecker tmpHash(updatePublicKey.c_str());
-    char *buffer;
-    long fileLength;
     FILE * pFile = mega_fopen(absolutePath.c_str(), "rb");
     if (pFile == NULL)
     {
         return false;
     }
 
-    //Get size of file and rewind FILE pointer
-    fseek(pFile, 0, SEEK_END);
-    fileLength = ftell(pFile);
-    rewind(pFile);
-
-    buffer = (char *)malloc(fileLength);
-    if (buffer == NULL)
+    // Read in blocks, so a file of any size is hashed whole without holding it in memory
+    vector<char> buffer(64 * 1024);
+    size_t sizeRead;
+    while ((sizeRead = fread(buffer.data(), 1, buffer.size(), pFile)) > 0)
     {
-        fclose(pFile);
-        return false;
+        tmpHash.add(buffer.data(), sizeRead);
     }
 
-    size_t sizeRead = fread(buffer, 1, fileLength, pFile);
-    if (sizeRead != fileLength)
-    {
-        fclose(pFile);
-        return false;
-    }
-
-    tmpHash.add(buffer, unsigned(sizeRead));
+    bool readError = ferror(pFile) != 0;
     fclose(pFile);
-    free(buffer);
+    if (readError)
+    {
+        return false;
+    }
 
     return tmpHash.checkSignature(fileSignature.data());
 }
@@ -1363,7 +1353,7 @@ void SignatureChecker::init()
     hash.Final((byte*)out.data());
 }
 
-void SignatureChecker::add(const char *data, unsigned size)
+void SignatureChecker::add(const char *data, size_t size)
 {
     hash.Update((const byte *)data, size);
 }
