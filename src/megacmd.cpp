@@ -4456,10 +4456,12 @@ void* doProcessLine(void* infRaw)
 
     LOG_verbose << " Processing " << inf->getRedactedLine() << " in thread: " << MegaThread::currentThreadId() << " " << inf->getPetitionDetails();
 
-    doExit = process_line(inf->getUniformLine());
+    const bool exitRequested = process_line(inf->getUniformLine());
 
-    if (doExit)
+    // Only ever set: a command that ends after a quit must not cancel it.
+    if (exitRequested)
     {
+        doExit = true;
         stopCheckingforUpdaters = true;
         LOG_verbose << " Exit registered upon process_line: " ;
     }
@@ -4475,7 +4477,7 @@ void* doProcessLine(void* infRaw)
 
     semaphoreClients.release();
 
-    if (doExit && (!isCurrentThreadInteractive() || isCurrentThreadCmdShell() ))
+    if (exitRequested && (!isCurrentThreadInteractive() || isCurrentThreadCmdShell() ))
     {
         cm->stopWaiting();
     }
