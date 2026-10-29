@@ -18,6 +18,14 @@ Possible keys:
                                       folder links. Default 5. Min 0. Max 20. If
                                       set to 0, you will not be able to download
                                       or import from folder links.
+ - fetch_account_alerts               Fetch account alerts at login.
+                                      Whether to fetch the account's alerts at
+                                      login. These are what the MEGA apps show as
+                                      notifications. MEGAcmd does not show them,
+                                      and fetching them can slow down login. They
+                                      are unrelated to the "psa" command. Takes
+                                      "on" or "off". A change applies from the
+                                      next login. Default off.
  - file_service_reclaim_age_threshold File-service cache cleanup: minimum file age in minutes.
                                       A cached file is only removed after going
                                       unaccessed for this many minutes, so this

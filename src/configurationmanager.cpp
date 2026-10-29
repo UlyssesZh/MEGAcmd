@@ -1078,8 +1078,7 @@ ConfiguratorMegaApiHelper::ConfiguratorMegaApiHelper()
     // "off" is the user-facing way to disable it.
     auto parseReclaimThreshold = [](const char *value) -> std::optional<long long>
     {
-        std::string str(value ? value : "");
-        std::transform(str.begin(), str.end(), str.begin(), [](unsigned char c){ return static_cast<char>(std::tolower(c)); });
+        const std::string str = toLower(value ? value : "");
         if (str == "off" || str == "-1")
         {
             return -1;
@@ -1141,6 +1140,43 @@ ConfiguratorMegaApiHelper::ConfiguratorMegaApiHelper()
                                 confGetter,
                                 std::nullopt/*megaApiGetter*/,
                                 validatorULL(0, 20));
+
+    auto parseOnOff = [](const char *value) -> std::optional<bool>
+    {
+        const std::string str = toLower(value ? value : "");
+        if (str == "on")
+        {
+            return true;
+        }
+        if (str == "off")
+        {
+            return false;
+        }
+        return std::nullopt;
+    };
+
+    // On a fresh login the SDK fetches account alerts with an sc?c=50 request right after
+    // fetchnodes, and the login waits for it (a resumed session reads them from its local cache).
+    // MEGAcmd never reads them, so the fetch is off unless asked for. The login-apply loop in
+    // MegaCmdExecuter::actUponLogin sets this before fetchNodes.
+    constexpr const char defaultFetchAccountAlerts[] = "off";
+    mConfigurators.emplace_back("fetch_account_alerts", "Fetch account alerts at login",
+                                std::string("Whether to fetch the account's alerts at login. These are what the MEGA apps show as "
+                                "notifications. MEGAcmd does not show them, and fetching them can slow down login. They are "
+                                "unrelated to the \"psa\" command. Takes \"on\" or \"off\". A change applies from the next login. Default ") +
+                                defaultFetchAccountAlerts + ".",
+                                [parseOnOff](MegaApi *api, const std::string &/*name*/, const char *value)
+                                {
+                                    auto enabled = parseOnOff(value);
+                                    if (!enabled)
+                                    {
+                                        return false;
+                                    }
+                                    return api->setFeatureToggleEnabled(MegaApi::FEATURE_USER_ALERT, *enabled) == MegaError::API_OK;
+                                },
+                                confGetterOr(defaultFetchAccountAlerts),
+                                std::nullopt/*megaApiGetter*/,
+                                [parseOnOff](const char *value){ return parseOnOff(value).has_value(); });
 
     // File-service cache reclaim options. These tune the on-disk cache that backs webdav streaming
     // and FUSE mounts. MEGAcmd deliberately pushes these defaults to the SDK on every login (see
