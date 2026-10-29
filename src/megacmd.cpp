@@ -4070,6 +4070,8 @@ bool executeUpdater(bool *restartRequired, bool doNotInstall = false)
     return true;
 }
 
+const char RESTART_AFTER_UPDATE_FAILED_MSG[] = "The update was applied, but MEGAcmd could not restart itself. Restart MEGAcmd to use the new version.";
+
 bool restartServer()
 {
 #ifdef _WIN32
@@ -4461,7 +4463,7 @@ static bool process_line(const std::string_view line)
                 }
                 else if (restartRequired)
                 {
-                    LOG_err << "The update was applied, but MEGAcmd could not restart itself. Restart MEGAcmd to use the new version.";
+                    LOG_err << RESTART_AFTER_UPDATE_FAILED_MSG;
                     setCurrentThreadOutCode(MCMD_EUNEXPECTED);
                     return false;
                 }
@@ -5049,6 +5051,12 @@ void UpdateChecker::loop()
             doExit = true;
             cm->stopWaiting();
             return;
+        }
+        else if (restartRequired)
+        {
+            // The installed files are current now, so later checks will not request a restart again
+            LOG_err << RESTART_AFTER_UPDATE_FAILED_MSG;
+            broadcastMessage(RESTART_AFTER_UPDATE_FAILED_MSG, true);
         }
 
         if (!waitFor(std::chrono::hours(2)))
