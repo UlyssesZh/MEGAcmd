@@ -5535,6 +5535,13 @@ bool MegaCmdExecuter::setProxy(const std::string &url, const std::string &userna
         megaCmdListener->wait();
         if (checkNoErrors(megaCmdListener->getError(), "(un)setting proxy"))
         {
+            // The new proxy only reaches new connections, and WebSocket uploads keep theirs open.
+            // Close the open ones, so uploads move to the new proxy too.
+            auto retryListener = std::make_unique<MegaCmdListener>(nullptr);
+            api->retryPendingConnections(true, true, retryListener.get());
+            retryListener->wait();
+            checkNoErrors(retryListener->getError(), "reconnect after changing the proxy");
+
             //TODO: connectivity check! // review connectivity check branch
         }
         else
