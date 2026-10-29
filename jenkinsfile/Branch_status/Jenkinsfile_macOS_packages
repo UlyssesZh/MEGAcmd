@@ -69,15 +69,20 @@ pipeline {
         stage ('Build macOS packages'){
             steps {
                 // One vcpkg folder per baseline next to the workspace, see build/prepare_vcpkg.sh.
-                // The script takes its own lock, and vcpkg locks buildtrees and packages while it
-                // installs, so this one is not needed for safety: it only keeps two builds on this
-                // node from competing for the machine.
+                // The script takes its own lock, but vcpkg fails instead of waiting when another
+                // build is installing in the same folder: this lock makes a second build on this
+                // node wait for its turn.
                 lock(resource: "vcpkg-${env.NODE_NAME}") {
                     dir(macos_sources_workspace){
                         script {
                             // Branches older than the script do not have it: take it from develop.
                             sh "test -f build/prepare_vcpkg.sh || git show origin/develop:build/prepare_vcpkg.sh > build/prepare_vcpkg.sh"
                             def vcpkgInfo = sh(script: "bash build/prepare_vcpkg.sh", returnStdout: true).trim()
+                            // Empty unless printed: a script older than the leases prints no VCPKG_LEASE.
+                            vcpkg_root = ''
+                            vcpkg_commit = ''
+                            vcpkg_downloads = ''
+                            vcpkg_lease = ''
                             for (line in vcpkgInfo.readLines()) {
                                 if (line.startsWith('VCPKG_ROOT=')) {
                                     vcpkg_root = line.substring('VCPKG_ROOT='.length()).trim()
@@ -105,7 +110,8 @@ pipeline {
                             }
                         } finally {
                             dir(macos_sources_workspace){
-                                sh "bash build/prepare_vcpkg.sh --clean-build-dirs --lease ${vcpkg_lease}"
+                                def leaseArg = vcpkg_lease ? " --lease ${vcpkg_lease}" : ''
+                                sh "bash build/prepare_vcpkg.sh --clean-build-dirs${leaseArg}"
                             }
                         }
                     }

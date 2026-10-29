@@ -20,9 +20,12 @@
 #                                                   and packages
 #
 # DIR defaults to the parent of the repository. Runs on the same DIR serialize on a
-# lock taken by this script, so callers do not need one of their own. A lease marks the
-# folder as in use between the two invocations; leases older than a day are ignored, so
-# a build that died without cleaning up does not block the cleanup forever.
+# lock taken by this script. That lock only covers the script itself: vcpkg fails instead
+# of waiting when another build is installing in the same folder, so builds that can
+# overlap still need a lock around the whole build (in Jenkins, vcpkg-<node name>).
+# A lease marks the folder as in use between the two invocations; leases older than a
+# day are ignored, so a build that died without cleaning up does not block the cleanup
+# forever.
 set -e
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -147,10 +150,11 @@ fi
 git -C "$store" cat-file -e "$commit^{commit}"
 
 # The stamp is written only once the checkout completed, so a folder without it was
-# left half-made by an interrupted run and cannot be trusted.
+# left half-made by an interrupted run and cannot be trusted. git leaves the worktree of
+# an interrupted checkout locked, and removing a locked worktree takes --force twice.
 if [ -d "$root" ] && [ ! -f "$root/$stamp_name" ]; then
     log "$root was left incomplete; recreating it"
-    git -C "$store" worktree remove --force "$root" >&2 || rm -rf "$root"
+    git -C "$store" worktree remove --force --force "$root" >&2 || rm -rf "$root"
 fi
 
 if [ ! -d "$root" ]; then
