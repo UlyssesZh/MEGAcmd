@@ -954,6 +954,7 @@ void insertValidParamsPerCommand(set<string> *validParams, string thecommand, se
         validParams->emplace("disabled");
         validParams->emplace("transient");
         validParams->emplace("read-only");
+        validParams->emplace("integrity");
         validOptValues->emplace("name");
     }
     else if (thecommand == "fuse-enable")
@@ -976,6 +977,7 @@ void insertValidParamsPerCommand(set<string> *validParams, string thecommand, se
         validOptValues->emplace("enable-at-startup");
         validOptValues->emplace("persistent");
         validOptValues->emplace("read-only");
+        validOptValues->emplace("integrity");
     }
 #endif
 #if defined(DEBUG) || defined(MEGACMD_TESTING_CODE)
@@ -2160,9 +2162,9 @@ const char * getUsageStr(const char *command, const HelpFlags& flags)
     {
         if (flags.win && !flags.showAll)
         {
-            return "fuse-add [--name=name] [--disabled] [--transient] [--read-only] remotePath";
+            return "fuse-add [--name=name] [--disabled] [--transient] [--read-only] [--integrity] remotePath";
         }
-        return "fuse-add [--name=name] [--disabled] [--transient] [--read-only] localPath remotePath";
+        return "fuse-add [--name=name] [--disabled] [--transient] [--read-only] [--integrity] localPath remotePath";
     }
     if ((flags.fuse || flags.showAll) && !strcmp(command, "fuse-remove"))
     {
@@ -2182,7 +2184,7 @@ const char * getUsageStr(const char *command, const HelpFlags& flags)
     }
     if ((flags.fuse || flags.showAll) && !strcmp(command, "fuse-config"))
     {
-        return "fuse-config [--name=name] [--enable-at-startup=yes|no] [--persistent=yes|no] [--read-only=yes|no] (name|localPath)";
+        return "fuse-config [--name=name] [--enable-at-startup=yes|no] [--persistent=yes|no] [--read-only=yes|no] [--integrity=yes|no] (name|localPath)";
     }
 #if defined(DEBUG) || defined(MEGACMD_TESTING_CODE)
     else if (!strcmp(command, "echo"))
@@ -3407,6 +3409,11 @@ string getHelpStr(const char *command, const HelpFlags& flags = {})
         os << "              drive, the mount's name will be \"MEGA\". If remotePath specifies the rubbish bin, the mount's" << endl;
         os << "              name will be \"MEGA Rubbish\"." << endl;
         os << " --read-only  Specifies that the mount should be read-only. Otherwise, the mount is writable." << endl;
+        os << " --integrity  Turns on integrity mode: the mount checks every file against its checksum, as \"get\" does." << endl;
+        os << "              A file is downloaded in full and checked before it can be read or written. This turns off" << endl;
+        os << "              streaming: a video cannot start playing until it has fully downloaded." << endl;
+        os << "              If the check fails, reading or writing the file gives an I/O error. The next try downloads" << endl;
+        os << "              it again. Files with changes not uploaded yet are not checked." << endl;
         os << " --transient  Specifies that the mount should be transient, meaning it will be lost on restart." << endl;
         os << "              Otherwise, the mount is persistent, meaning it will remain across on restarts." << endl;
         os << " --disabled   Specifies that the mount should not enabled after being added, and must be enabled manually. See fuse-enable." << endl;
@@ -3489,6 +3496,10 @@ string getHelpStr(const char *command, const HelpFlags& flags = {})
         os << " --enable-at-startup=yes|no   Controls whether or not the mount should be enabled automatically on startup." << endl;
         os << " --persistent=yes|no          Controls whether or not the mount is saved across restarts." << endl;
         os << " --read-only=yes|no           Controls whether the mount is read-only or writable." << endl;
+        os << " --integrity=yes|no           Controls whether the mount is in integrity mode (see \"fuse-add --help\")." << endl;
+        os << "                              On an enabled mount, data already read may still come from the system" << endl;
+        os << "                              cache without a check. To be sure every read is checked, change it while" << endl;
+        os << "                              the mount is disabled, or disable and enable the mount afterwards." << endl;
         os << endl;
         os << "Note: " << FuseCommand::getBetaMsg() << endl;
     }
@@ -3810,8 +3821,14 @@ void executecommand(const char* ptr)
             OUTSTREAM << " byte of the file, so it cannot be done while streaming, which reads only the parts you ask for." << endl;
             OUTSTREAM << " Streaming still encrypts in transit and decrypts with your key; what it cannot tell you is" << endl;
             OUTSTREAM << " whether the bytes are the ones that were uploaded." << endl;
-            OUTSTREAM << " This applies to webdav, ftp and FUSE mounts alike. For anything you are going to run or" << endl;
-            OUTSTREAM << " install, fetch it with \"" << prefix << "get\" and use that copy." << endl;
+            OUTSTREAM << " This applies to webdav and ftp. For anything you are going to run or install from them," << endl;
+            OUTSTREAM << " fetch it with \"" << prefix << "get\" and use that copy." << endl;
+            OUTSTREAM << " FUSE mounts do not check by default either, except files with a program, installer, library," << endl;
+            OUTSTREAM << " script, PDF or macro-enabled Office extension (for example .exe, .msi, .dll, .sh, .py, .dmg," << endl;
+            OUTSTREAM << " .pdf or .docm). A mount downloads those in full and checks them first. Only the extension" << endl;
+            OUTSTREAM << " counts, so a program with no extension is not checked: fetch it with \"" << prefix << "get\"." << endl;
+            OUTSTREAM << " A mount in integrity mode checks every file (see \"" << prefix << "fuse-add --help\" and" << endl;
+            OUTSTREAM << " \"" << prefix << "fuse-config --help\")." << endl;
             OUTSTREAM << endl;
             OUTSTREAM << "How the disk cache is cleaned up:" << endl;
             OUTSTREAM << " A cleanup runs on a timer. The first one runs file_service_reclaim_delay seconds after login," << endl;

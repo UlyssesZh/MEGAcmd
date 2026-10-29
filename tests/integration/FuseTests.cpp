@@ -14,7 +14,12 @@
  */
 #ifdef WITH_FUSE
 
+#include <chrono>
+#include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <thread>
 
 #include "TestUtils.h"
 #include "MegaCmdTestingTools.h"
@@ -73,9 +78,14 @@ protected:
         }
     }
 
+    fs::path tmpDirPath() const
+    {
+        return mTmpDir.path();
+    }
+
     fs::path mountDirLocalPath() const
     {
-        return mTmpDir.path() / "tests_integration_mount_dir";
+        return tmpDirPath() / "tests_integration_mount_dir";
     }
 
     std::string mountDirLocal() const
@@ -91,6 +101,18 @@ protected:
     std::string qw(const std::string& str) // quote wrap
     {
         return "\"" + str + "\"";
+    }
+
+    // The SDK refuses mount requests from its own process, and this binary hosts the server,
+    // so the copy runs in a child process.
+    bool copyFromMount(const fs::path& from, const fs::path& to)
+    {
+#ifdef _WIN32
+        const std::string command = "copy /b /y " + qw(from.string()) + " " + qw(to.string()) + " >NUL 2>&1";
+#else
+        const std::string command = "cp " + qw(from.string()) + " " + qw(to.string()) + " 2>/dev/null";
+#endif
+        return std::system(command.c_str()) == 0;
     }
 };
 
@@ -204,6 +226,108 @@ TEST_F(FuseTests, EnsureUniqueId)
     }
 
     removeAllMounts();
+}
+
+TEST_F(FuseTests, IntegrityModeFlag)
+{
+#ifdef WIN32
+    // Windows expects mount dir to not exist
+    fs::remove_all(mountDirLocal());
+#endif
+    auto result = executeInClient({"fuse-add", "--disabled", "--integrity=yes", mountDirLocal(), mountDirCloud()});
+    ASSERT_FALSE(result.ok());
+    EXPECT_THAT(result.err(), testing::HasSubstr("--integrity takes no value in fuse-add"));
+
+    result = executeInClient({"fuse-add", "--disabled", mountDirLocal(), mountDirCloud()});
+    ASSERT_TRUE(result.ok());
+
+    result = executeInClient({"fuse-show", mountDirLocal()});
+    ASSERT_TRUE(result.ok());
+    EXPECT_THAT(result.out(), testing::ContainsRegex("Integrity mode:\\s*NO"));
+
+    result = executeInClient({"fuse-config", "--integrity=yes", mountDirLocal()});
+    ASSERT_TRUE(result.ok());
+    EXPECT_THAT(result.out(), testing::ContainsRegex("Integrity mode:\\s*YES"));
+
+    result = executeInClient({"fuse-show", mountDirLocal()});
+    ASSERT_TRUE(result.ok());
+    EXPECT_THAT(result.out(), testing::ContainsRegex("Integrity mode:\\s*YES"));
+
+    result = executeInClient({"fuse-config", "--integrity=maybe", mountDirLocal()});
+    ASSERT_FALSE(result.ok());
+    EXPECT_THAT(result.err(), testing::HasSubstr("Flag \"integrity\" can only be \"yes\" or \"no\""));
+
+    // Neither the rejected value nor a change to another flag touches the setting.
+    result = executeInClient({"fuse-config", "--read-only=yes", mountDirLocal()});
+    ASSERT_TRUE(result.ok());
+    EXPECT_THAT(result.out(), testing::ContainsRegex("Integrity mode:\\s*YES"));
+
+    result = executeInClient({"fuse-config", "--integrity=no", mountDirLocal()});
+    ASSERT_TRUE(result.ok());
+    EXPECT_THAT(result.out(), testing::ContainsRegex("Integrity mode:\\s*NO"));
+
+    result = executeInClient({"fuse-remove", mountDirLocal()});
+    ASSERT_TRUE(result.ok());
+
+    result = executeInClient({"fuse-add", "--disabled", "--integrity", mountDirLocal(), mountDirCloud()});
+    ASSERT_TRUE(result.ok());
+
+    result = executeInClient({"fuse-show", mountDirLocal()});
+    ASSERT_TRUE(result.ok());
+    EXPECT_THAT(result.out(), testing::ContainsRegex("Integrity mode:\\s*YES"));
+}
+
+// A good file reads back the same with or without the check, so this shows the check lets a good
+// file through, not that it ran. .txt is not a program extension: only integrity mode checks it.
+TEST_F(FuseTests, ReadInIntegrityMode)
+{
+    const std::string filename = "integrity_mode_file.txt";
+
+    // Spans two chunks, so the check covers more than one chunk MAC.
+    std::string content;
+    for (int i = 0; content.size() < 300 * 1024; ++i)
+    {
+        content += "line " + std::to_string(i) + "\n";
+    }
+
+    const fs::path source = tmpDirPath() / filename;
+    {
+        std::ofstream file(source, std::ios::binary);
+        file << content;
+    }
+
+    executeInClient({"rm", "-f", mountDirCloud() + "/" + filename});
+    auto result = executeInClient({"put", source.string(), mountDirCloud() + "/"});
+    ASSERT_TRUE(result.ok()) << result.err();
+
+#ifdef WIN32
+    // Windows expects mount dir to not exist
+    fs::remove_all(mountDirLocal());
+#endif
+    result = executeInClient({"fuse-add", "--integrity", mountDirLocal(), mountDirCloud()});
+    ASSERT_TRUE(result.ok());
+    EXPECT_THAT(result.out(), testing::HasSubstr("Enabled mount"));
+
+    // A file uploaded just before the mount was enabled can take a while to show in it.
+    const fs::path mountedFile = mountDirLocalPath() / filename;
+    const fs::path copiedFile = tmpDirPath() / ("copied_" + filename);
+    bool copied = false;
+    for (int i = 0; i < 60 && !copied; ++i)
+    {
+        copied = copyFromMount(mountedFile, copiedFile);
+        if (!copied)
+        {
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+        }
+    }
+    ASSERT_TRUE(copied) << mountedFile << " could not be read from the mount";
+
+    std::ifstream file(copiedFile, std::ios::binary);
+    ASSERT_TRUE(file.is_open());
+
+    const std::string readContent((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    EXPECT_EQ(readContent.size(), content.size());
+    EXPECT_TRUE(readContent == content);
 }
 
 #endif // WITH_FUSE

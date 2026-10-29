@@ -11,17 +11,40 @@ soon as the bytes it asked for have arrived, and reading from one point keeps th
 forward while you keep reading. Only the parts you read are kept on disk.
 
 A file you modify is the exception. The rest of it is downloaded before the new version can be
-uploaded.
+uploaded. Some other files are downloaded in full before you can read them: see "What a mount
+checks" below.
 
-### What a mount cannot check
+### What a mount checks
 When you download a file with [`get`](commands/get.md), MEGAcmd checks the whole file against the
-checksum held in its key, and the download fails if they do not match. That check needs every byte,
-so it cannot be done while reading through a mount, which fetches only the parts you use. Reads are
-still encrypted in transit and decrypted with your key; what a mount cannot tell you is whether the
+checksum held in its key. If they do not match, the download fails. That check needs every byte.
+By default a mount downloads only the parts you read, so it does not check. Reads are still
+encrypted in transit and decrypted with your key. But an unchecked read cannot tell you whether the
 bytes are the ones that were uploaded.
 
-The same is true of [webdav and ftp](WEBDAV.md) streaming. Before you run or install something,
-fetch it with `get` and use that copy.
+Files with a program, installer, library, script, PDF or macro-enabled Office extension (for
+example `.exe`, `.msi`, `.dll`, `.sh`, `.py`, `.dmg`, `.pdf` or `.docm`) are the exception. A mount
+always downloads them in full and checks them before they can be read or written. The mount looks
+only at the extension. A program with no extension, common on Linux, is not checked: fetch it with
+`get`, or use integrity mode.
+
+A mount in integrity mode checks every file:
+
+- A file is read or written only after it has been downloaded in full and checked.
+- There is no streaming: a large file, such as a video, cannot start playing until it has fully
+  downloaded.
+- If the check fails, reading or writing the file gives an I/O error. The next try downloads it
+  again.
+- If it keeps failing, do not turn integrity mode off to read it anyway. Fetch it with `get`, which
+  tells you whether it fails the check too.
+- A file with changes not uploaded yet is not checked, since its content no longer matches the
+  checksum.
+
+Turn it on with `fuse-add --integrity`, or later with `fuse-config --integrity=yes`. On an enabled
+mount, data already read may still come from the system cache without a check. To be sure every
+read is checked, change it while the mount is disabled, or disable and enable the mount afterwards.
+
+[Webdav and ftp](WEBDAV.md) never check files. Before you run or install something from them, fetch
+it with `get` and use that copy.
 
 ## Local cache
 The content read or written through a mount is kept on disk, in the `file-service` folder of the
@@ -98,6 +121,7 @@ Showing details of mount "dir"
   Enabled:            YES
   Enable at startup:  YES
   Read-only:          NO
+  Integrity mode:     NO
 ```
 
 To configure these flags, we can use the [`fuse-config`](commands/fuse-config.md) command. For example, to make the mount read-only, we would do:
@@ -108,6 +132,7 @@ Mount "dir" now has the following flags
   Enable at startup:  YES
   Persistent:         YES
   Read-only:          YES
+  Integrity mode:     NO
 ```
 
 ### Removing mounts
