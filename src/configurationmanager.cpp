@@ -1078,8 +1078,7 @@ ConfiguratorMegaApiHelper::ConfiguratorMegaApiHelper()
     // "off" is the user-facing way to disable it.
     auto parseReclaimThreshold = [](const char *value) -> std::optional<long long>
     {
-        std::string str(value ? value : "");
-        std::transform(str.begin(), str.end(), str.begin(), [](unsigned char c){ return static_cast<char>(std::tolower(c)); });
+        const std::string str = toLower(value ? value : "");
         if (str == "off" || str == "-1")
         {
             return -1;
@@ -1144,8 +1143,7 @@ ConfiguratorMegaApiHelper::ConfiguratorMegaApiHelper()
 
     auto parseOnOff = [](const char *value) -> std::optional<bool>
     {
-        std::string str(value ? value : "");
-        std::transform(str.begin(), str.end(), str.begin(), [](unsigned char c){ return static_cast<char>(std::tolower(c)); });
+        const std::string str = toLower(value ? value : "");
         if (str == "on")
         {
             return true;
