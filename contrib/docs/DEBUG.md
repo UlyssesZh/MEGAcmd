@@ -24,7 +24,7 @@ The log file is located in `$HOME/.megaCmd` for Linux and macOS, and `%LOCALAPPD
 
 ## Verbosity on startup
 
-You can start the server with higher level of verbosity in order to have log levels increased at startup, regardless of the log level configured by the `log` command mentioned above.
+You can start the server with specific log levels set at startup, regardless of the log level configured by the `log` command mentioned above.
 You will need to pass `--debug-full` as an argument to the executable (e.g: `MEGAcmdServer.exe --debug-full`). Alternatively, you can set the `MEGACMD_LOGLEVEL` environment variable to `FULLDEBUG` before starting the server.
 
 If you want other startup level of logging, you can use the following:
