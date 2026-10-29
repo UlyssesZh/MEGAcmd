@@ -28,10 +28,10 @@ std::string_view getDisclaimer()
            "    - Stopping the MEGAcmd server is safe, pending uploads resume on the next start. Logging out is not: "
            "anything not uploaded yet is discarded.\n"
            "    - By default, a mount does not check files against their checksum, as \"get\" does. Files with a "
-           "program, installer, library or script extension are the exception: a mount downloads them in full and "
-           "checks them. A program with no extension is not checked, so fetch it with \"get\" before you run it. To "
-           "check every file, add the mount with --integrity, or run \"fuse-config --integrity=yes\". See "
-           "\"help --streaming\".";
+           "program, installer, library, script, PDF or macro-enabled Office extension are the exception: a mount "
+           "downloads them in full and checks them. A program with no extension is not checked, so fetch it with "
+           "\"get\" before you run it. To check every file, add the mount with --integrity, or run "
+           "\"fuse-config --integrity=yes\". See \"help --streaming\".";
 }
 
 std::string_view getBetaMsg()

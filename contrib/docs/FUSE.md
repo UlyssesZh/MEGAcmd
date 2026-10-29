@@ -21,10 +21,11 @@ By default a mount downloads only the parts you read, so it does not check. Read
 encrypted in transit and decrypted with your key. But an unchecked read cannot tell you whether the
 bytes are the ones that were uploaded.
 
-Files with a program, installer, library or script extension (for example `.exe`, `.msi`, `.dll`,
-`.sh`, `.py` or `.dmg`) are the exception. A mount always downloads them in full and checks them
-before they can be read or written. The mount looks only at the extension. A program with no
-extension, common on Linux, is not checked: fetch it with `get`, or use integrity mode.
+Files with a program, installer, library, script, PDF or macro-enabled Office extension (for
+example `.exe`, `.msi`, `.dll`, `.sh`, `.py`, `.dmg`, `.pdf` or `.docm`) are the exception. A mount
+always downloads them in full and checks them before they can be read or written. The mount looks
+only at the extension. A program with no extension, common on Linux, is not checked: fetch it with
+`get`, or use integrity mode.
 
 A mount in integrity mode checks every file:
 

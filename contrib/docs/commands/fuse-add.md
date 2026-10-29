@@ -33,7 +33,7 @@ Disclaimer:
     - That content is kept in a local cache in the MEGAcmd configuration folder, shared with webdav streaming. Make sure you have enough available space in your hard drive. The cache is cleaned up on a timer: see the file_service_reclaim_* keys of "configure" and "help --streaming".
     - File writes are deferred. A file you write in the mount point starts uploading at least 30 seconds after your last write to it, and is in MEGA only once that upload finishes.
     - Stopping the MEGAcmd server is safe, pending uploads resume on the next start. Logging out is not: anything not uploaded yet is discarded.
-    - By default, a mount does not check files against their checksum, as "get" does. Files with a program, installer, library or script extension are the exception: a mount downloads them in full and checks them. A program with no extension is not checked, so fetch it with "get" before you run it. To check every file, add the mount with --integrity, or run "fuse-config --integrity=yes". See "help --streaming".
+    - By default, a mount does not check files against their checksum, as "get" does. Files with a program, installer, library, script, PDF or macro-enabled Office extension are the exception: a mount downloads them in full and checks them. A program with no extension is not checked, so fetch it with "get" before you run it. To check every file, add the mount with --integrity, or run "fuse-config --integrity=yes". See "help --streaming".
 
 FUSE commands are in early BETA. They are not available in macOS. If you experience any issues, please contact support@mega.io.
 </pre>

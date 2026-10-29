@@ -3810,10 +3810,10 @@ void executecommand(const char* ptr)
             OUTSTREAM << " whether the bytes are the ones that were uploaded." << endl;
             OUTSTREAM << " This applies to webdav and ftp. For anything you are going to run or install from them," << endl;
             OUTSTREAM << " fetch it with \"" << prefix << "get\" and use that copy." << endl;
-            OUTSTREAM << " FUSE mounts do not check by default either, except files with a program, installer, library" << endl;
-            OUTSTREAM << " or script extension (for example .exe, .msi, .dll, .sh, .py or .dmg). A mount downloads those" << endl;
-            OUTSTREAM << " in full and checks them first. Only the extension counts, so a program with no extension is" << endl;
-            OUTSTREAM << " not checked: fetch it with \"" << prefix << "get\"." << endl;
+            OUTSTREAM << " FUSE mounts do not check by default either, except files with a program, installer, library," << endl;
+            OUTSTREAM << " script, PDF or macro-enabled Office extension (for example .exe, .msi, .dll, .sh, .py, .dmg," << endl;
+            OUTSTREAM << " .pdf or .docm). A mount downloads those in full and checks them first. Only the extension" << endl;
+            OUTSTREAM << " counts, so a program with no extension is not checked: fetch it with \"" << prefix << "get\"." << endl;
             OUTSTREAM << " A mount in integrity mode checks every file (see \"" << prefix << "fuse-add --help\" and" << endl;
             OUTSTREAM << " \"" << prefix << "fuse-config --help\")." << endl;
             OUTSTREAM << endl;
