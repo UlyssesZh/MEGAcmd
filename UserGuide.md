@@ -40,7 +40,7 @@ Working with your MEGA account requires signing in with your email and password 
 
 ### Where can you get it
 For Linux, Mac, or Windows: Download it from the MEGA.nz website: https://mega.nz/cmd <p>
-We are also building it for some NAS systems, please check your provider's App Store.
+For Synology NAS: https://mega.io/nas (see [NAS Support](#nas-support)).
 
 ### What can you do with it
 The major features are
@@ -169,7 +169,9 @@ Autocompletion is not available for the scriptable commands, but is in the inter
 Unicode is supported though it currently in the interactive shell it needs to be switched on, and to have a suitable font selected; please execute `help --unicode` for the latest information.  There are plans to improve this.  Please report any issues experienced to our support team.
 
 ### NAS Support
-We have released packages for QNAP and Synology, which you can download and install from the App Center in QNAP, and the Package Center in Synology.   In QNAP, please make sure to turn on "Enable home folder for all users" from the control panel, and set HOME=/share/homes/<username> before starting any MEGA commands, and in Synology, 'Enable user home service', so that the `mega-cmd-server` creates the `.megaCmd` local cache folder there (as the default HOME location may be erased on restart).
+We have packages for Synology. The official, up-to-date ones are at https://mega.io/nas. The Package Center may have older versions. Turn on 'Enable user home service', so that `mega-cmd-server` creates the `.megaCmd` local cache folder there (the default HOME location may be erased on restart).
+
+There is no QNAP package any more. On a 64-bit QNAP (x86_64 or ARM64), you may want to try a Debian 13 container in Container Station, and install MEGAcmd there from our Debian 13 repository: https://mega.nz/linux/repo/Debian_13/. Mount the shared folders you want to use, plus a persistent folder for `~/.megaCmd`, into the container, or the session and sync configuration are lost when it is recreated. Recreating the container also removes MEGAcmd if you installed it inside the container, so you will need to install it again.
 
 ## Command Summary
 

@@ -194,7 +194,7 @@ export PATH=/Applications/MEGAcmd.app/Contents/MacOS:$PATH
 And for **bash completion**, source `megacmd_completion.sh`:
 
 ```
-source /Applications/MEGAcmd.app/Contents/macOS/megacmd_completion.sh
+source /Applications/MEGAcmd.app/Contents/MacOS/megacmd_completion.sh
 ```
 *Note for macOS Catalina or above*: since Catalina, macOS uses `zsh` as default shell. If you want to have auto completion, we strongly recommend you to use `bash` shell (just execute `bash` in your terminal).
 
