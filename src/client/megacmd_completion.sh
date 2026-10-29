@@ -39,24 +39,59 @@ _megacmd()
 	fi
 	
 	COMPREPLY=""
-	opts="$(mega-exec completion ${linetoexec/#mega-/} 2>/dev/null)"
+	opts="$(mega-exec completion --raw ${linetoexec/#mega-/} 2>/dev/null)"
 	if [ $? -ne 0 ]; then
 		COMPREPLY=""
 		return $?
 	fi
 
-	opts=$(echo "${opts/\`/\\\`}")
-	opts=$(echo "${opts/\|/\\\|}")
+	# values come separated by 0x1F, and are names from the cloud: read them as data, never as code
+	local aOPTS value closeandquote="'\\''" outofquotesbang='"\!"'
+	aOPTS=()
+	IFS=$'\x1f' read -r -d '' -a aOPTS < <(printf '%s' "$opts")
 
-	declare -a "aOPTS=(${opts})" || declare -a 'aOPTS=(${opts})'
+	#a lone space, then the typed word, is how the server says there is nothing to offer:
+	#two values with no common start make readline insert nothing, and not fall back to local files
+	if [[ ${#aOPTS[@]} -le 2 && ${aOPTS[0]} == " " ]]; then
+		COMPREPLY=("" " ")
+		return 0
+	fi
 
-	#escape characters that need to be scaped
-	for a in `seq 0 $(( ${#aOPTS[@]} -1 ))`; do
-		if [[ $lasta != "\""* ]] && [[ $lasta != "'"* ]]; then
-			COMPREPLY[$a]=$( echo ${aOPTS[$a]} | sed "s#\([ \!;:\|\`\(\)\<\>\"\'\\]\)#\\\\\1#g") #OK
-		else
-			COMPREPLY[$a]="${aOPTS[$a]}"
+	#which quote is open at the cursor, where readline puts the completion
+	local prefix="${COMP_LINE:0:COMP_POINT}" openquote="" c i
+	for (( i=0; i<${#prefix}; i++ )); do
+		c="${prefix:i:1}"
+		if [[ -z $openquote ]]; then
+			if [[ $c == "\\" ]]; then
+				i=$((i+1))
+			elif [[ $c == "\"" || $c == "'" ]]; then
+				openquote="$c"
+			fi
+		elif [[ $openquote == "\"" && $c == "\\" ]]; then
+			i=$((i+1))
+		elif [[ $c == "$openquote" ]]; then
+			openquote=""
 		fi
+	done
+
+	#escape what the shell would interpret once the value is in the command line
+	COMPREPLY=()
+	for value in "${aOPTS[@]}"; do
+		if [[ $openquote == "\"" ]]; then
+			value="${value//\\/\\\\}"
+			value="${value//\$/\\\$}"
+			value="${value//\`/\\\`}"
+			value="${value//\"/\\\"}"
+			value="${value//!/$outofquotesbang}"
+		elif [[ $openquote == "'" ]]; then
+			value="${value//\'/$closeandquote}"
+		else
+			printf -v value '%q' "$value"
+			if [[ $value != "\$'"* ]]; then
+				value="${value//:/\\:}"
+			fi
+		fi
+		COMPREPLY+=("$value")
 	done
 
 	for i in "${COMPREPLY[@]}"; do
