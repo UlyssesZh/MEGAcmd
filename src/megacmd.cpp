@@ -55,6 +55,7 @@
 
 #ifndef _WIN32
 #include "signal.h"
+#include <fcntl.h>
 #include <sys/wait.h>
 #else
 #include <taskschd.h>
@@ -4099,6 +4100,8 @@ bool executeUpdater(bool *restartRequired, bool doNotInstall = false)
     return true;
 }
 
+const char RESTART_AFTER_UPDATE_FAILED_MSG[] = "The update was applied, but MEGAcmd could not restart itself. Restart MEGAcmd to use the new version.";
+
 bool restartServer()
 {
 #ifdef _WIN32
@@ -4150,49 +4153,84 @@ bool restartServer()
             return false;
         }
 #else
+    // argv[0] may be a bare name found through PATH, which execv does not search
+    string executable = mcmdMainArgv[0];
+#ifdef __linux__
+    if (executable.find("/") != 0)
+    {
+        executable.insert(0, getCurrentExecPath()+"/");
+    }
+#elif defined(__APPLE__)
+    // Not the running binary's own path: the updater has moved it to its backup folder
+    if (executable.find("/") != 0)
+    {
+        executable = "/Applications/MEGAcmd.app/Contents/MacOS/mega-cmd";
+    }
+#endif
+    string parentpidstr = std::to_string(getpid());
+
+    // Built before fork(): the child only calls execv and _exit
+    std::vector<const char*> argv{executable.c_str()};
+    for (int i = 1; i < mcmdMainArgc; i++)
+    {
+        if ( (i+1) < mcmdMainArgc && !strcmp(mcmdMainArgv[i],"--wait-for"))
+        {
+            i++;
+        }
+        else
+        {
+            argv.push_back(mcmdMainArgv[i]);
+        }
+    }
+    argv.push_back("--wait-for");
+    argv.push_back(parentpidstr.c_str());
+    argv.push_back(nullptr);
+
+    // The child writes errno here if execv fails; a successful execv closes it empty
+    int execStatusPipe[2];
+    if (pipe(execStatusPipe) == -1)
+    {
+        LOG_err << "pipe() failed: " << strerror(errno);
+        return false;
+    }
+    fcntl(execStatusPipe[1], F_SETFD, FD_CLOEXEC);
+
+    LOG_debug << "Restarting the server : <" << argv[0] << ">";
     pid_t childid = fork();
     if (childid == -1)
     {
         LOG_err << "fork() failed: " << strerror(errno);
+        close(execStatusPipe[0]);
+        close(execStatusPipe[1]);
         return false;
     }
     if (childid == 0) // child → execv to become the new server
     {
-        const char **argv = new const char*[mcmdMainArgc+3];
-        int i = 0, j = 0;
-
-#ifdef __linux__
-        string executable = const_cast<char* const>(mcmdMainArgv[0]);
-        if (executable.find("/") != 0)
-        {
-            executable.insert(0, getCurrentExecPath()+"/");
-        }
-        argv[0] = executable.c_str();
-        i++;
-        j++;
-#endif
-
-        for (;i < mcmdMainArgc; i++)
-        {
-            if ( (i+1) < mcmdMainArgc && !strcmp(mcmdMainArgv[i],"--wait-for"))
-            {
-                i+=2;
-            }
-            else
-            {
-                argv[j++]=mcmdMainArgv[i];
-            }
-        }
-
-        argv[j++] = "--wait-for";
-        string parentpidstr = std::to_string(getppid());
-        argv[j++] = parentpidstr.c_str();
-        argv[j++] = NULL;
-        LOG_debug << "Restarting the server : <" << argv[0] << ">";
-        execv(argv[0], const_cast<char* const*>(argv));
+        close(execStatusPipe[0]);
+        execv(argv[0], const_cast<char* const*>(argv.data()));
 
         // execv failed — child has no threads, skip C++ teardown
+        int execErrno = errno;
+        ssize_t written = write(execStatusPipe[1], &execErrno, sizeof(execErrno));
+        (void)written;
         _exit(1);
+    }
+
+    close(execStatusPipe[1]);
+    int execErrno = 0;
+    ssize_t bytesRead;
+    do
+    {
+        bytesRead = read(execStatusPipe[0], &execErrno, sizeof(execErrno));
+    } while (bytesRead == -1 && errno == EINTR);
+    close(execStatusPipe[0]);
+
+    if (bytesRead > 0)
+    {
+        LOG_err << "Could not restart the server <" << argv[0] << ">: " << strerror(execErrno);
+        waitpid(childid, nullptr, 0);
+        setCurrentThreadOutCode(MCMD_EUNEXPECTED);
+        return false;
     }
     // parent falls through — all threads intact
 #endif
@@ -4452,6 +4490,12 @@ static bool process_line(const std::string_view line)
                         sleepSeconds(20-attempts);
                     }
                     return true;
+                }
+                else if (restartRequired)
+                {
+                    LOG_err << RESTART_AFTER_UPDATE_FAILED_MSG;
+                    setCurrentThreadOutCode(MCMD_EUNEXPECTED);
+                    return false;
                 }
                 else
                 {
@@ -5039,6 +5083,12 @@ void UpdateChecker::loop()
             doExit = true;
             cm->stopWaiting();
             return;
+        }
+        else if (restartRequired)
+        {
+            // The installed files are current now, so later checks will not request a restart again
+            LOG_err << RESTART_AFTER_UPDATE_FAILED_MSG;
+            broadcastMessage(RESTART_AFTER_UPDATE_FAILED_MSG, true);
         }
 
         if (!waitFor(std::chrono::hours(2)))
