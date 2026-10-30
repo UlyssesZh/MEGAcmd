@@ -118,7 +118,7 @@ Further info on webdav and streaming [here](contrib/docs/WEBDAV.md).
 fuse-add /path/to/local/folder /path/mega/folder
 ```
 On Windows, give only the MEGA folder (`fuse-add /path/mega/folder`), and MEGAcmd picks a drive letter for it.
-FUSE mounts work on Linux and Windows, and are coming to macOS soon.
+FUSE mounts work on Windows and 64-bit Linux, and are coming to macOS soon.
 Further info on FUSE mounts [here](contrib/docs/FUSE.md).
 
 * **Download the contents** of a shared link:
@@ -207,7 +207,7 @@ source /Applications/MEGAcmd.app/Contents/MacOS/megacmd_completion.sh
 ```
 *Note for macOS Catalina or above*: since Catalina, macOS uses `zsh` as default shell. If you want to have auto completion, we strongly recommend you to use `bash` shell (just execute `bash` in your terminal).
 
-**FUSE mounts are coming to macOS soon.** Until then, the `fuse-*` commands are available on Linux and Windows only.
+**FUSE mounts are coming to macOS soon.** Until then, the `fuse-*` commands are available on Windows and 64-bit Linux only.
 
 ## NAS systems
 Currently we have build scripts for **Synology**, which can be found in the `build/SynologyNAS` folder along with instructions on how to set up the build.  Typically this results in a 'package' which can then be manually installed in the NAS. To use MEGAcmd on those systems, ssh into the device and run the commands as normal (having first added their folder to your `PATH` variable).
