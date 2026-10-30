@@ -3720,10 +3720,10 @@ void executecommand(const char* ptr)
         {
             LOG_err << "Command not valid while login in: " << thecommand;
         }
-#if defined(__APPLE__) && !defined(WITH_FUSE)
-        else if (startsWith(thecommand, "fuse-")) // the mega-fuse-* scripts ship on macOS too
+#ifndef WITH_FUSE
+        else if (startsWith(thecommand, "fuse-")) // the mega-fuse-* scripts ship in builds without FUSE too
         {
-            LOG_err << FuseCommand::sComingToMacOSMsg << " They will let you use your MEGA folders as if they were local folders.";
+            LOG_err << FuseCommand::getNotAvailableMsg();
         }
 #endif
         else

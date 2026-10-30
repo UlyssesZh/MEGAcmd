@@ -25,6 +25,7 @@ namespace FuseCommand
     std::string_view getDisclaimer();
     std::string getBetaMsg();
     std::string_view getIdentifierParameter();
+    std::string getNotAvailableMsg();
 }
 
 #ifdef WITH_FUSE

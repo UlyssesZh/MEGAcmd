@@ -47,6 +47,15 @@ std::string_view getIdentifierParameter()
            "                   Name: the user-friendly name of the mount, specified when it was added or by fuse-config.\n"
            "                   Local path: The local mount point in the filesystem.";
 }
+
+std::string getNotAvailableMsg()
+{
+#ifdef __APPLE__
+    return std::string(sComingToMacOSMsg).append(" They will let you use your MEGA folders as if they were local folders.");
+#else
+    return "FUSE mounts are not available on this platform.";
+#endif
+}
 }
 
 #ifdef WITH_FUSE
