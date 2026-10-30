@@ -1077,6 +1077,21 @@ bool UpdateTask::alreadyExists(string absolutePath, string fileSignature)
         return false;
     }
 
+    // Only a regular file can match. A device such as /dev/zero never reaches the end,
+    // and this also runs before the update info signature is checked
+#ifdef _WIN32
+    struct _stat64 fileStat;
+    bool regularFile = !_fstat64(_fileno(pFile), &fileStat) && (fileStat.st_mode & _S_IFMT) == _S_IFREG;
+#else
+    struct stat fileStat;
+    bool regularFile = !fstat(fileno(pFile), &fileStat) && S_ISREG(fileStat.st_mode);
+#endif
+    if (!regularFile)
+    {
+        fclose(pFile);
+        return false;
+    }
+
     // Read in blocks, so a file of any size is hashed whole without holding it in memory
     vector<char> buffer(64 * 1024);
     size_t sizeRead;
