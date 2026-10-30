@@ -1,3 +1,15 @@
+Fri Oct 30 12:17:59 PM UTC 2026 - linux@mega.co.nz
+- Update to version 2.8.0:
+  * FUSE: new integrity mode checks every file read through a mount, as "get" does. See "help --streaming"
+  * FUSE: programs, installers, libraries, scripts, PDFs and macro-enabled Office files are now always checked
+  * Updated third-party libraries, including FFmpeg, MediaInfo, FreeImage, curl and OpenSSL
+  * proxy: uploads now switch to a new proxy straight away
+  * macOS: the server now always comes back after an automatic update
+  * webdav: names with "+" or "%" now show correctly in folder listings
+  * Hardened tab completion, the updater and FUSE mounts on Windows
+  * Stability, memory, typos and other improvements
+
+-------------------------------------------------------------------
 Thu Oct 15 02:34:44 PM UTC 2026 - linux@mega.co.nz
 - Update to version 2.7.0:
   * Faster uploads, especially of many small files

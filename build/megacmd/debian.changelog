@@ -1,3 +1,16 @@
+megacmd (2.8.0) stable; urgency=low
+
+  * FUSE: new integrity mode checks every file read through a mount, as "get" does. See "help --streaming"
+  * FUSE: programs, installers, libraries, scripts, PDFs and macro-enabled Office files are now always checked
+  * Updated third-party libraries, including FFmpeg, MediaInfo, FreeImage, curl and OpenSSL
+  * proxy: uploads now switch to a new proxy straight away
+  * macOS: the server now always comes back after an automatic update
+  * webdav: names with "+" or "%" now show correctly in folder listings
+  * Hardened tab completion, the updater and FUSE mounts on Windows
+  * Stability, memory, typos and other improvements
+
+ -- MEGA Team <linux@mega.co.nz>  Fri, 30 Oct 2026 12:17:59 +0000
+
 megacmd (2.7.0) stable; urgency=low
 
   * Faster uploads, especially of many small files

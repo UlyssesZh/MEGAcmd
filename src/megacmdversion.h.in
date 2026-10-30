@@ -25,13 +25,13 @@
 namespace megacmd {
 
 const char * const megacmdchangelog =
-        "Faster uploads, especially of many small files""\n"
-        "FUSE: mounts now stream files, so they open at once instead of after a full download""\n"
-        "FUSE: reads through a mount skip the integrity check a full download does. Use \"get\" for files meant to be run or installed. See \"help --streaming\"""\n"
-        "Transfers and streaming now indicate when they wait for transfer quota or for free storage""\n"
-        "mv: moving a folder onto a file no longer deletes the file""\n"
-        "mkdir, put, mv and cp no longer create items named \".\" or \"..\"""\n"
-        "Hardened webdav, ftp and local session file handling""\n"
+        "FUSE: new integrity mode checks every file read through a mount, as \"get\" does. See \"help --streaming\"""\n"
+        "FUSE: programs, installers, libraries, scripts, PDFs and macro-enabled Office files are now always checked""\n"
+        "Updated third-party libraries, including FFmpeg, MediaInfo, FreeImage, curl and OpenSSL""\n"
+        "proxy: uploads now switch to a new proxy straight away""\n"
+        "macOS: the server now always comes back after an automatic update""\n"
+        "webdav: names with \"+\" or \"%\" now show correctly in folder listings""\n"
+        "Hardened tab completion, the updater and FUSE mounts on Windows""\n"
         "Stability, memory, typos and other improvements"
 
         ;
