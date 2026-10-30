@@ -1,7 +1,8 @@
 # MEGAcmd - Command Line Interactive and Scriptable Application
 MEGAcmd provides non UI access to MEGA services. It intends to offer all the
-functionality with your MEGA account via commands. It features **synchronization**
-, **backup** of local folders into your MEGA account and a **webdav/streaming** server.
+functionality with your MEGA account via commands. It features **synchronization**,
+**backup** of local folders into your MEGA account, a **webdav/streaming** server, and
+**FUSE mounts** (BETA) to use your MEGA folders as if they were local folders.
 
 See [`Usage Examples`](#usage-examples).
 
@@ -112,6 +113,14 @@ webdav /path/to/myfile.mp4
 ```
 Further info on webdav and streaming [here](contrib/docs/WEBDAV.md).
 
+* **Mount a folder** in your MEGA account and use it as if it were a local folder (FUSE, in BETA):
+```
+fuse-add /path/to/local/folder /path/mega/folder
+```
+On Windows, give only the MEGA folder (`fuse-add /path/mega/folder`), and MEGAcmd picks a drive letter for it.
+FUSE mounts work on Windows and 64-bit Linux, and are coming to macOS soon.
+Further info on FUSE mounts [here](contrib/docs/FUSE.md).
+
 * **Download the contents** of a shared link:
 ```
 get https://mega.nz/#F!ABcD1E2F!gHiJ23k-LMno45PqrSTUvw /path/to/local/folder
@@ -197,6 +206,8 @@ And for **bash completion**, source `megacmd_completion.sh`:
 source /Applications/MEGAcmd.app/Contents/MacOS/megacmd_completion.sh
 ```
 *Note for macOS Catalina or above*: since Catalina, macOS uses `zsh` as default shell. If you want to have auto completion, we strongly recommend you to use `bash` shell (just execute `bash` in your terminal).
+
+**FUSE mounts are coming to macOS soon.** Until then, the `fuse-*` commands are available on Windows and 64-bit Linux only.
 
 ## NAS systems
 Currently we have build scripts for **Synology**, which can be found in the `build/SynologyNAS` folder along with instructions on how to set up the build.  Typically this results in a 'package' which can then be manually installed in the NAS. To use MEGAcmd on those systems, ssh into the device and run the commands as normal (having first added their folder to your `PATH` variable).

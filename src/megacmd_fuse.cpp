@@ -34,9 +34,11 @@ std::string_view getDisclaimer()
            "\"fuse-config --integrity=yes\". See \"help --streaming\".";
 }
 
-std::string_view getBetaMsg()
+std::string getBetaMsg()
 {
-    return "FUSE commands are in early BETA. They are not available in macOS. If you experience any issues, please contact support@mega.io.";
+    return std::string("FUSE commands are in early BETA. ")
+        .append(sComingToMacOSMsg)
+        .append(" If you experience any issues, please contact support@mega.io.");
 }
 
 std::string_view getIdentifierParameter()
@@ -44,6 +46,15 @@ std::string_view getIdentifierParameter()
     return " name|localPath   The identifier of the mount we want to remove. It can be one of the following:\n"
            "                   Name: the user-friendly name of the mount, specified when it was added or by fuse-config.\n"
            "                   Local path: The local mount point in the filesystem.";
+}
+
+std::string getNotAvailableMsg()
+{
+#ifdef __APPLE__
+    return std::string(sComingToMacOSMsg).append(" They will let you use your MEGA folders as if they were local folders.");
+#else
+    return "FUSE mounts are not available on this platform.";
+#endif
 }
 }
 

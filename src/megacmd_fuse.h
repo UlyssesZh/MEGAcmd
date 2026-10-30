@@ -15,13 +15,17 @@
 
 #pragma once
 
+#include <string>
 #include <string_view>
 
 namespace FuseCommand
 {
+    constexpr std::string_view sComingToMacOSMsg = "FUSE mounts are coming to macOS soon.";
+
     std::string_view getDisclaimer();
-    std::string_view getBetaMsg();
+    std::string getBetaMsg();
     std::string_view getIdentifierParameter();
+    std::string getNotAvailableMsg();
 }
 
 #ifdef WITH_FUSE

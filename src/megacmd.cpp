@@ -3716,6 +3716,13 @@ void executecommand(const char* ptr)
     if (!validCommand(thecommand))   //unknown command
     {
         setCurrentThreadOutCode(MCMD_EARGS);
+#ifndef WITH_FUSE
+        if (startsWith(thecommand, "fuse-")) // the mega-fuse-* scripts ship in builds without FUSE too
+        {
+            LOG_err << FuseCommand::getNotAvailableMsg();
+            return;
+        }
+#endif
         if (loginInAtStartup)
         {
             LOG_err << "Command not valid while login in: " << thecommand;

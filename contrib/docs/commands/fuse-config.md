@@ -18,5 +18,5 @@ Options:
                               cache without a check. To be sure every read is checked, change it while
                               the mount is disabled, or disable and enable the mount afterwards.
 
-Note: FUSE commands are in early BETA. They are not available in macOS. If you experience any issues, please contact support@mega.io.
+Note: FUSE commands are in early BETA. FUSE mounts are coming to macOS soon. If you experience any issues, please contact support@mega.io.
 </pre>

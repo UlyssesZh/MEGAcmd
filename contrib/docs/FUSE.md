@@ -3,7 +3,7 @@ This is a brief tutorial on how to configure and manage [FUSE](https://en.wikipe
 
 Configuring a FUSE mount will let you access your MEGA files as if they were located in your computer. After enabling a FUSE mount, you can use your favourite tools to browse, play, and edit your MEGA files.
 
-Note: this functionality is in beta, and not supported on macOS.
+Note: this functionality is in beta. It works on Windows and 64-bit Linux (not on Synology NAS), and is coming to macOS soon.
 
 ## Reading files
 Files are downloaded as you read them. Opening a file does not download it first: a read returns as
