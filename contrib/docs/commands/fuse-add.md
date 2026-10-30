@@ -35,5 +35,5 @@ Disclaimer:
     - Stopping the MEGAcmd server is safe, pending uploads resume on the next start. Logging out is not: anything not uploaded yet is discarded.
     - By default, a mount does not check files against their checksum, as "get" does. Files with a program, installer, library, script, PDF or macro-enabled Office extension are the exception: a mount downloads them in full and checks them. A program with no extension is not checked, so fetch it with "get" before you run it. To check every file, add the mount with --integrity, or run "fuse-config --integrity=yes". See "help --streaming".
 
-FUSE commands are in early BETA. They are not available in macOS. If you experience any issues, please contact support@mega.io.
+FUSE commands are in early BETA. FUSE mounts are coming to macOS soon. If you experience any issues, please contact support@mega.io.
 </pre>

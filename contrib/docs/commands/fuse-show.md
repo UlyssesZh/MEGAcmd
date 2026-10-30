@@ -23,5 +23,5 @@ Options:
  --col-separator=X	Uses the string "X" as column separator. Otherwise, spaces will be added between columns to align them.
  --output-cols=COLUMN_NAME_1,COLUMN_NAME2,...	Selects which columns to show and their order.
 
-Note: FUSE commands are in early BETA. They are not available in macOS. If you experience any issues, please contact support@mega.io.
+Note: FUSE commands are in early BETA. FUSE mounts are coming to macOS soon. If you experience any issues, please contact support@mega.io.
 </pre>

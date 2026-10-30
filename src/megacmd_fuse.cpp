@@ -34,9 +34,11 @@ std::string_view getDisclaimer()
            "\"fuse-config --integrity=yes\". See \"help --streaming\".";
 }
 
-std::string_view getBetaMsg()
+std::string getBetaMsg()
 {
-    return "FUSE commands are in early BETA. They are not available in macOS. If you experience any issues, please contact support@mega.io.";
+    return std::string("FUSE commands are in early BETA. ")
+        .append(sComingToMacOSMsg)
+        .append(" If you experience any issues, please contact support@mega.io.");
 }
 
 std::string_view getIdentifierParameter()
