@@ -27,11 +27,12 @@ std::string_view getDisclaimer()
            "your last write to it, and is in MEGA only once that upload finishes.\n"
            "    - Stopping the MEGAcmd server is safe, pending uploads resume on the next start. Logging out is not: "
            "anything not uploaded yet is discarded.\n"
-           "    - By default, a mount does not check files against their checksum, as \"get\" does. Files with a "
-           "program, installer, library, script, PDF or macro-enabled Office extension are the exception: a mount "
-           "downloads them in full and checks them. A program with no extension is not checked, so fetch it with "
-           "\"get\" before you run it. To check every file, add the mount with --integrity, or run "
-           "\"fuse-config --integrity=yes\". See \"help --streaming\".";
+           "    - By default, a mount does not check files against their checksum, as \"get\" does. The exception is "
+           "files whose extension is on a list of types that can run code: programs, installers, libraries, scripts, "
+           "shortcuts, browser and Office add-ins, and documents that can carry code, such as PDFs and macro-enabled "
+           "Office files. A mount downloads those in full and checks them. A program with no extension is not "
+           "checked, so fetch it with \"get\" before you run it. To check every file, add the mount with --integrity, "
+           "or run \"fuse-config --integrity=yes\". See \"help --streaming\".";
 }
 
 std::string getBetaMsg()

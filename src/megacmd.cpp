@@ -3831,10 +3831,13 @@ void executecommand(const char* ptr)
             OUTSTREAM << " whether the bytes are the ones that were uploaded." << endl;
             OUTSTREAM << " This applies to webdav and ftp. For anything you are going to run or install from them," << endl;
             OUTSTREAM << " fetch it with \"" << prefix << "get\" and use that copy." << endl;
-            OUTSTREAM << " FUSE mounts do not check by default either, except files with a program, installer, library," << endl;
-            OUTSTREAM << " script, PDF or macro-enabled Office extension (for example .exe, .msi, .dll, .sh, .py, .dmg," << endl;
-            OUTSTREAM << " .pdf or .docm). A mount downloads those in full and checks them first. Only the extension" << endl;
-            OUTSTREAM << " counts, so a program with no extension is not checked: fetch it with \"" << prefix << "get\"." << endl;
+            OUTSTREAM << " FUSE mounts do not check by default either, except files whose extension is on a list of types" << endl;
+            OUTSTREAM << " that can run code. A mount downloads those in full and checks them first. The list covers:" << endl;
+            OUTSTREAM << " - programs, installers, libraries and scripts (for example .exe, .msi, .dmg, .dll, .sh, .py)" << endl;
+            OUTSTREAM << " - shortcuts, browser add-ons and Office add-ins (for example .lnk, .url, .desktop, .crx, .xlam)" << endl;
+            OUTSTREAM << " - documents that can carry code, such as PDFs and macro-enabled Office files" << endl;
+            OUTSTREAM << "    (for example .pdf, .docm, .xlsm, .pptm)" << endl;
+            OUTSTREAM << " Only the extension counts, so a program with no extension is not checked: fetch it with \"" << prefix << "get\"." << endl;
             OUTSTREAM << " A mount in integrity mode checks every file (see \"" << prefix << "fuse-add --help\" and" << endl;
             OUTSTREAM << " \"" << prefix << "fuse-config --help\")." << endl;
             OUTSTREAM << endl;
