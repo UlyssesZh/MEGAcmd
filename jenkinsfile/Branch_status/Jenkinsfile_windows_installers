@@ -12,7 +12,7 @@ pipeline {
         string(name: 'RELEASE_CANDIDATE_NAME', defaultValue: '', description: 'i.e: RC2, RC3 (only needed if IS_RELEASE_CANDIDATE is true)')
         choice(name: 'ARCHITECTURE', choices: ['64', '32/64'], description: 'To build either for 64 bit or both 32 and 64 bit')
         string(name: 'MEGACMD_BRANCH', defaultValue: "${env.BRANCH_NAME}", description: 'Which version of MEGAcmd should we build? Default is current branch.')
-        string(name: 'SDK_BRANCH', defaultValue: ' ', description: 'Optionally, define a custom SDK branch.')
+        string(name: 'SDK_BRANCH', defaultValue: ' ', description: 'Optionally, define a custom SDK branch. Blank: SDK develop when building develop or master, otherwise the SDK commit pinned by the MEGAcmd branch.')
     }
     environment {
         MEGACMD_BRANCH = "${params.MEGACMD_BRANCH}"
@@ -38,17 +38,21 @@ pipeline {
                 ])
                 script {
                     windows_sources_workspace = WORKSPACE
+                    megacmd_commit = sh(script: "git rev-parse --short=10 HEAD", returnStdout: true).trim()
                     def branchToCheckout = ''
 
                     if (env.SDK_BRANCH && env.SDK_BRANCH != ' ') {
                         branchToCheckout = env.SDK_BRANCH
+                        sdk_source = "SDK_BRANCH=${env.SDK_BRANCH.trim()}"
                         shouldCloneSDK = true
                     } else if (env.MEGACMD_BRANCH in ['develop', 'master']) {
                         branchToCheckout = "develop"
+                        sdk_source = "develop (default)"
                         shouldCloneSDK = true
                     } else {
                         def status = sh(script: "git submodule status", returnStdout: true).trim()
                         branchToCheckout = status.tokenize(' ')[0].substring(1)
+                        sdk_source = "submodule pin"
                     }
                     dir('sdk') {
                         sh "echo Cloning SDK branch ${branchToCheckout}"
@@ -60,26 +64,71 @@ pipeline {
                                 [$class: "UserIdentity", name: "jenkins", email: "jenkins@jenkins"]
                             ]
                         ])
+                        sdk_commit = sh(script: "git rev-parse --short=10 HEAD", returnStdout: true).trim()
                     }
+                    currentBuild.description = "MEGAcmd ${env.MEGACMD_BRANCH} ${megacmd_commit} | SDK ${sdk_source} ${sdk_commit}"
                 }
             }
         }
         stage ('Build Windows installers'){
             environment{
-                MEGA_VCPKGPATH  = "${windows_sources_workspace}\\..\\vcpkg_cmdins"
                 MEGA_WIN_KITVER = "10.0.22621.0"
             }
             steps {
-                dir(windows_sources_workspace + '\\build'){
-                    bat """
-                        @echo on
-                        mkdir tmp
-                        set _MSPDBSRV_ENDPOINT_= ${BUILD_TAG}
-                        set TMP=${windows_sources_workspace}\\build\\tmp
-                        set TEMP=${windows_sources_workspace}\\build\\tmp
-                        set TMPDIR=${windows_sources_workspace}\\build\\tmp
-                        full_build_process.cmd ${params.ARCHITECTURE} nosign 2
-                    """
+                // One vcpkg folder per baseline next to the workspace, see build/prepare_vcpkg.sh.
+                // The script takes its own lock, but vcpkg fails instead of waiting when another
+                // build is installing in the same folder: this lock makes a second build on this
+                // node wait for its turn.
+                lock(resource: "vcpkg-${env.NODE_NAME}") {
+                    dir(windows_sources_workspace){
+                        script {
+                            // Branches older than the script do not have it: take it from develop.
+                            sh "test -f build/prepare_vcpkg.sh || git show origin/develop:build/prepare_vcpkg.sh > build/prepare_vcpkg.sh"
+                            def vcpkgInfo = sh(script: "bash build/prepare_vcpkg.sh", returnStdout: true).trim()
+                            // Empty unless printed: a script older than the leases prints no VCPKG_LEASE.
+                            vcpkg_root = ''
+                            vcpkg_commit = ''
+                            vcpkg_downloads = ''
+                            vcpkg_lease = ''
+                            for (line in vcpkgInfo.readLines()) {
+                                if (line.startsWith('VCPKG_ROOT=')) {
+                                    vcpkg_root = line.substring('VCPKG_ROOT='.length()).trim()
+                                } else if (line.startsWith('VCPKG_COMMIT=')) {
+                                    vcpkg_commit = line.substring('VCPKG_COMMIT='.length()).trim()
+                                } else if (line.startsWith('VCPKG_DOWNLOADS=')) {
+                                    vcpkg_downloads = line.substring('VCPKG_DOWNLOADS='.length()).trim()
+                                } else if (line.startsWith('VCPKG_LEASE=')) {
+                                    vcpkg_lease = line.substring('VCPKG_LEASE='.length()).trim()
+                                }
+                            }
+                            if (!vcpkg_root || !vcpkg_commit) {
+                                error "build/prepare_vcpkg.sh did not print VCPKG_ROOT and VCPKG_COMMIT"
+                            }
+                            currentBuild.description = "${currentBuild.description} | vcpkg ${vcpkg_commit.substring(0, 8)}"
+                        }
+                    }
+                    script {
+                        try {
+                            withEnv(["MEGA_VCPKGPATH=${vcpkg_root}", "VCPKG_DOWNLOADS=${vcpkg_downloads}"]) {
+                                dir(windows_sources_workspace + '\\build'){
+                                    bat """
+                                        @echo on
+                                        mkdir tmp
+                                        set _MSPDBSRV_ENDPOINT_= ${BUILD_TAG}
+                                        set TMP=${windows_sources_workspace}\\build\\tmp
+                                        set TEMP=${windows_sources_workspace}\\build\\tmp
+                                        set TMPDIR=${windows_sources_workspace}\\build\\tmp
+                                        full_build_process.cmd ${params.ARCHITECTURE} nosign 2
+                                    """
+                                }
+                            }
+                        } finally {
+                            dir(windows_sources_workspace){
+                                def leaseArg = vcpkg_lease ? " --lease ${vcpkg_lease}" : ''
+                                sh "bash build/prepare_vcpkg.sh --clean-build-dirs${leaseArg}"
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -17,6 +17,7 @@ pipeline {
         stage('Checkout SDK') {
             steps {
                 script {
+                    vcpkg_note = ''
                     megacmd_scm = checkout scm
                     megacmd_branch = megacmd_scm.GIT_BRANCH
                 }
@@ -34,6 +35,46 @@ pipeline {
                 script {
                     megacmd_sources_workspace = WORKSPACE
                     sdk_sources_workspace = "${megacmd_sources_workspace}/sdk"
+                }
+            }
+        }
+
+        stage('Use the SDK vcpkg baseline') {
+            steps {
+                dir(megacmd_sources_workspace) {
+                    script {
+                        // Build what the SDK proposes: when its vcpkg baseline differs from MEGAcmd's,
+                        // use the SDK's. Only this workspace's vcpkg.json changes; overrides stay ours.
+                        def baselines = sh(returnStdout: true, script: '''
+                            baseline_of() { grep -o '"builtin-baseline"[^,}]*' "$1" 2> /dev/null | grep -oE '[0-9a-f]{40}' || true; }
+                            ours="$(baseline_of vcpkg.json)"
+                            sdks="$(baseline_of sdk/vcpkg.json)"
+                            if [ -z "$ours" ] || [ -z "$sdks" ]; then
+                                echo "No builtin-baseline in vcpkg.json or sdk/vcpkg.json" >&2
+                                exit 1
+                            fi
+                            if [ "$ours" != "$sdks" ]; then
+                                sed -i '/"builtin-baseline"/s/'"$ours"'/'"$sdks"'/' vcpkg.json
+                                grep -q "$sdks" vcpkg.json
+                                echo "vcpkg.json now uses the SDK baseline $sdks instead of $ours" >&2
+                            fi
+                            echo "MEGACMD_BASELINE=$ours"
+                            echo "SDK_BASELINE=$sdks"
+                        ''').trim()
+                        def ours = ''
+                        def sdks = ''
+                        for (line in baselines.readLines()) {
+                            if (line.startsWith('MEGACMD_BASELINE=')) {
+                                ours = line.substring('MEGACMD_BASELINE='.length()).trim()
+                            } else if (line.startsWith('SDK_BASELINE=')) {
+                                sdks = line.substring('SDK_BASELINE='.length()).trim()
+                            }
+                        }
+                        if (ours != sdks) {
+                            vcpkg_note = "vcpkg baseline: `${sdks.substring(0, 10)}` from the SDK, MEGAcmd pins `${ours.substring(0, 10)}`"
+                            currentBuild.description = "vcpkg baseline from the SDK: ${sdks.substring(0, 10)} (MEGAcmd pins ${ours.substring(0, 10)})"
+                        }
+                    }
                 }
             }
         }
@@ -247,6 +288,7 @@ pipeline {
 
                     SDK branch: `${SDK_BRANCH}` commit: `${sdk_commit}`
                     MEGAcmd branch: `${megacmd_branch}` commit: `${megacmd_commit}`
+                    ${vcpkg_note}
                 """.stripIndent()
                 withCredentials([string(credentialsId: 'megacmd_slack_webhook_url', variable: 'SLACK_WEBHOOK_URL')]) {
                     sh """

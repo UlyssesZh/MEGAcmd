@@ -15,13 +15,17 @@
 
 #pragma once
 
+#include <string>
 #include <string_view>
 
 namespace FuseCommand
 {
+    constexpr std::string_view sComingToMacOSMsg = "FUSE mounts are coming to macOS soon.";
+
     std::string_view getDisclaimer();
-    std::string_view getBetaMsg();
+    std::string getBetaMsg();
     std::string_view getIdentifierParameter();
+    std::string getNotAvailableMsg();
 }
 
 #ifdef WITH_FUSE
@@ -33,7 +37,7 @@ namespace FuseCommand
 {
     std::unique_ptr<mega::MegaMount> getMountByNameOrPath(mega::MegaApi& api, const std::string& identifier);
 
-    void addMount(mega::MegaApi& api, const fs::path& localPath, mega::MegaNode& node, bool disabled, bool transient, bool readOnly, const std::string& name);
+    void addMount(mega::MegaApi& api, const fs::path& localPath, mega::MegaNode& node, bool disabled, bool transient, bool readOnly, bool integrity, const std::string& name);
     void removeMount(mega::MegaApi& api, const mega::MegaMount& mount);
 
     void enableMount(mega::MegaApi& api, const mega::MegaMount& mount, bool temporarily);
@@ -50,6 +54,7 @@ namespace FuseCommand
         std::optional<bool> mEnableAtStartup;
         std::optional<bool> mPersistent;
         std::optional<bool> mReadOnly;
+        std::optional<bool> mIntegrity;
         std::optional<std::string> mName;
 
         bool isAnyFlagSet() const;

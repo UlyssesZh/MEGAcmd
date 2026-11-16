@@ -55,6 +55,7 @@
 
 #ifndef _WIN32
 #include "signal.h"
+#include <fcntl.h>
 #include <sys/wait.h>
 #else
 #include <taskschd.h>
@@ -954,6 +955,7 @@ void insertValidParamsPerCommand(set<string> *validParams, string thecommand, se
         validParams->emplace("disabled");
         validParams->emplace("transient");
         validParams->emplace("read-only");
+        validParams->emplace("integrity");
         validOptValues->emplace("name");
     }
     else if (thecommand == "fuse-enable")
@@ -976,6 +978,7 @@ void insertValidParamsPerCommand(set<string> *validParams, string thecommand, se
         validOptValues->emplace("enable-at-startup");
         validOptValues->emplace("persistent");
         validOptValues->emplace("read-only");
+        validOptValues->emplace("integrity");
     }
 #endif
 #if defined(DEBUG) || defined(MEGACMD_TESTING_CODE)
@@ -2160,9 +2163,9 @@ const char * getUsageStr(const char *command, const HelpFlags& flags)
     {
         if (flags.win && !flags.showAll)
         {
-            return "fuse-add [--name=name] [--disabled] [--transient] [--read-only] remotePath";
+            return "fuse-add [--name=name] [--disabled] [--transient] [--read-only] [--integrity] remotePath";
         }
-        return "fuse-add [--name=name] [--disabled] [--transient] [--read-only] localPath remotePath";
+        return "fuse-add [--name=name] [--disabled] [--transient] [--read-only] [--integrity] localPath remotePath";
     }
     if ((flags.fuse || flags.showAll) && !strcmp(command, "fuse-remove"))
     {
@@ -2182,7 +2185,7 @@ const char * getUsageStr(const char *command, const HelpFlags& flags)
     }
     if ((flags.fuse || flags.showAll) && !strcmp(command, "fuse-config"))
     {
-        return "fuse-config [--name=name] [--enable-at-startup=yes|no] [--persistent=yes|no] [--read-only=yes|no] (name|localPath)";
+        return "fuse-config [--name=name] [--enable-at-startup=yes|no] [--persistent=yes|no] [--read-only=yes|no] [--integrity=yes|no] (name|localPath)";
     }
 #if defined(DEBUG) || defined(MEGACMD_TESTING_CODE)
     else if (!strcmp(command, "echo"))
@@ -3407,6 +3410,11 @@ string getHelpStr(const char *command, const HelpFlags& flags = {})
         os << "              drive, the mount's name will be \"MEGA\". If remotePath specifies the rubbish bin, the mount's" << endl;
         os << "              name will be \"MEGA Rubbish\"." << endl;
         os << " --read-only  Specifies that the mount should be read-only. Otherwise, the mount is writable." << endl;
+        os << " --integrity  Turns on integrity mode: the mount checks every file against its checksum, as \"get\" does." << endl;
+        os << "              A file is downloaded in full and checked before it can be read or written. This turns off" << endl;
+        os << "              streaming: a video cannot start playing until it has fully downloaded." << endl;
+        os << "              If the check fails, reading or writing the file gives an I/O error. The next try downloads" << endl;
+        os << "              it again. Files with changes not uploaded yet are not checked." << endl;
         os << " --transient  Specifies that the mount should be transient, meaning it will be lost on restart." << endl;
         os << "              Otherwise, the mount is persistent, meaning it will remain across on restarts." << endl;
         os << " --disabled   Specifies that the mount should not enabled after being added, and must be enabled manually. See fuse-enable." << endl;
@@ -3489,6 +3497,10 @@ string getHelpStr(const char *command, const HelpFlags& flags = {})
         os << " --enable-at-startup=yes|no   Controls whether or not the mount should be enabled automatically on startup." << endl;
         os << " --persistent=yes|no          Controls whether or not the mount is saved across restarts." << endl;
         os << " --read-only=yes|no           Controls whether the mount is read-only or writable." << endl;
+        os << " --integrity=yes|no           Controls whether the mount is in integrity mode (see \"fuse-add --help\")." << endl;
+        os << "                              On an enabled mount, data already read may still come from the system" << endl;
+        os << "                              cache without a check. To be sure every read is checked, change it while" << endl;
+        os << "                              the mount is disabled, or disable and enable the mount afterwards." << endl;
         os << endl;
         os << "Note: " << FuseCommand::getBetaMsg() << endl;
     }
@@ -3617,10 +3629,23 @@ void executecommand(const char* ptr)
         {
             words.erase(++words.begin());
         }
+        // --raw: values separated by 0x1F and never quoted, so that the caller can read them as data
+        bool raw = words.size() >= 2 && words[1] == "--raw";
+        if (raw)
+        {
+            words.erase(++words.begin());
+        }
         if (words.size() < 3) words.push_back("");
         vector<string> wordstocomplete(words.begin()+1,words.end());
         setCurrentThreadLine(wordstocomplete);
-        OUTSTREAM << getListOfCompletionValues(wordstocomplete);
+        if (raw)
+        {
+            OUTSTREAM << getListOfCompletionValues(wordstocomplete, (char)0x1F, "");
+        }
+        else
+        {
+            OUTSTREAM << getListOfCompletionValues(wordstocomplete);
+        }
         return;
     }
 
@@ -3691,6 +3716,13 @@ void executecommand(const char* ptr)
     if (!validCommand(thecommand))   //unknown command
     {
         setCurrentThreadOutCode(MCMD_EARGS);
+#ifndef WITH_FUSE
+        if (startsWith(thecommand, "fuse-")) // the mega-fuse-* scripts ship in builds without FUSE too
+        {
+            LOG_err << FuseCommand::getNotAvailableMsg();
+            return;
+        }
+#endif
         if (loginInAtStartup)
         {
             LOG_err << "Command not valid while login in: " << thecommand;
@@ -3797,8 +3829,17 @@ void executecommand(const char* ptr)
             OUTSTREAM << " byte of the file, so it cannot be done while streaming, which reads only the parts you ask for." << endl;
             OUTSTREAM << " Streaming still encrypts in transit and decrypts with your key; what it cannot tell you is" << endl;
             OUTSTREAM << " whether the bytes are the ones that were uploaded." << endl;
-            OUTSTREAM << " This applies to webdav, ftp and FUSE mounts alike. For anything you are going to run or" << endl;
-            OUTSTREAM << " install, fetch it with \"" << prefix << "get\" and use that copy." << endl;
+            OUTSTREAM << " This applies to webdav and ftp. For anything you are going to run or install from them," << endl;
+            OUTSTREAM << " fetch it with \"" << prefix << "get\" and use that copy." << endl;
+            OUTSTREAM << " FUSE mounts do not check by default either, except files whose extension is on a list of types" << endl;
+            OUTSTREAM << " that can run code. A mount downloads those in full and checks them first. The list covers:" << endl;
+            OUTSTREAM << " - programs, installers, libraries and scripts (for example .exe, .msi, .dmg, .dll, .sh, .py)" << endl;
+            OUTSTREAM << " - shortcuts, browser add-ons and Office add-ins (for example .lnk, .url, .desktop, .crx, .xlam)" << endl;
+            OUTSTREAM << " - documents that can carry code, such as PDFs and macro-enabled Office files" << endl;
+            OUTSTREAM << "    (for example .pdf, .docm, .xlsm, .pptm)" << endl;
+            OUTSTREAM << " Only the extension counts, so a program with no extension is not checked: fetch it with \"" << prefix << "get\"." << endl;
+            OUTSTREAM << " A mount in integrity mode checks every file (see \"" << prefix << "fuse-add --help\" and" << endl;
+            OUTSTREAM << " \"" << prefix << "fuse-config --help\")." << endl;
             OUTSTREAM << endl;
             OUTSTREAM << "How the disk cache is cleaned up:" << endl;
             OUTSTREAM << " A cleanup runs on a timer. The first one runs file_service_reclaim_delay seconds after login," << endl;
@@ -4069,6 +4110,8 @@ bool executeUpdater(bool *restartRequired, bool doNotInstall = false)
     return true;
 }
 
+const char RESTART_AFTER_UPDATE_FAILED_MSG[] = "The update was applied, but MEGAcmd could not restart itself. Restart MEGAcmd to use the new version.";
+
 bool restartServer()
 {
 #ifdef _WIN32
@@ -4120,49 +4163,84 @@ bool restartServer()
             return false;
         }
 #else
+    // argv[0] may be a bare name found through PATH, which execv does not search
+    string executable = mcmdMainArgv[0];
+#ifdef __linux__
+    if (executable.find("/") != 0)
+    {
+        executable.insert(0, getCurrentExecPath()+"/");
+    }
+#elif defined(__APPLE__)
+    // Not the running binary's own path: the updater has moved it to its backup folder
+    if (executable.find("/") != 0)
+    {
+        executable = "/Applications/MEGAcmd.app/Contents/MacOS/mega-cmd";
+    }
+#endif
+    string parentpidstr = std::to_string(getpid());
+
+    // Built before fork(): the child only calls execv and _exit
+    std::vector<const char*> argv{executable.c_str()};
+    for (int i = 1; i < mcmdMainArgc; i++)
+    {
+        if ( (i+1) < mcmdMainArgc && !strcmp(mcmdMainArgv[i],"--wait-for"))
+        {
+            i++;
+        }
+        else
+        {
+            argv.push_back(mcmdMainArgv[i]);
+        }
+    }
+    argv.push_back("--wait-for");
+    argv.push_back(parentpidstr.c_str());
+    argv.push_back(nullptr);
+
+    // The child writes errno here if execv fails; a successful execv closes it empty
+    int execStatusPipe[2];
+    if (pipe(execStatusPipe) == -1)
+    {
+        LOG_err << "pipe() failed: " << strerror(errno);
+        return false;
+    }
+    fcntl(execStatusPipe[1], F_SETFD, FD_CLOEXEC);
+
+    LOG_debug << "Restarting the server : <" << argv[0] << ">";
     pid_t childid = fork();
     if (childid == -1)
     {
         LOG_err << "fork() failed: " << strerror(errno);
+        close(execStatusPipe[0]);
+        close(execStatusPipe[1]);
         return false;
     }
     if (childid == 0) // child → execv to become the new server
     {
-        const char **argv = new const char*[mcmdMainArgc+3];
-        int i = 0, j = 0;
-
-#ifdef __linux__
-        string executable = const_cast<char* const>(mcmdMainArgv[0]);
-        if (executable.find("/") != 0)
-        {
-            executable.insert(0, getCurrentExecPath()+"/");
-        }
-        argv[0] = executable.c_str();
-        i++;
-        j++;
-#endif
-
-        for (;i < mcmdMainArgc; i++)
-        {
-            if ( (i+1) < mcmdMainArgc && !strcmp(mcmdMainArgv[i],"--wait-for"))
-            {
-                i+=2;
-            }
-            else
-            {
-                argv[j++]=mcmdMainArgv[i];
-            }
-        }
-
-        argv[j++] = "--wait-for";
-        string parentpidstr = std::to_string(getppid());
-        argv[j++] = parentpidstr.c_str();
-        argv[j++] = NULL;
-        LOG_debug << "Restarting the server : <" << argv[0] << ">";
-        execv(argv[0], const_cast<char* const*>(argv));
+        close(execStatusPipe[0]);
+        execv(argv[0], const_cast<char* const*>(argv.data()));
 
         // execv failed — child has no threads, skip C++ teardown
+        int execErrno = errno;
+        ssize_t written = write(execStatusPipe[1], &execErrno, sizeof(execErrno));
+        (void)written;
         _exit(1);
+    }
+
+    close(execStatusPipe[1]);
+    int execErrno = 0;
+    ssize_t bytesRead;
+    do
+    {
+        bytesRead = read(execStatusPipe[0], &execErrno, sizeof(execErrno));
+    } while (bytesRead == -1 && errno == EINTR);
+    close(execStatusPipe[0]);
+
+    if (bytesRead > 0)
+    {
+        LOG_err << "Could not restart the server <" << argv[0] << ">: " << strerror(execErrno);
+        waitpid(childid, nullptr, 0);
+        setCurrentThreadOutCode(MCMD_EUNEXPECTED);
+        return false;
     }
     // parent falls through — all threads intact
 #endif
@@ -4423,6 +4501,12 @@ static bool process_line(const std::string_view line)
                     }
                     return true;
                 }
+                else if (restartRequired)
+                {
+                    LOG_err << RESTART_AFTER_UPDATE_FAILED_MSG;
+                    setCurrentThreadOutCode(MCMD_EUNEXPECTED);
+                    return false;
+                }
                 else
                 {
                     OUTSTREAM << "Update is not required. You are in the last version. Further info: \"version --help\", \"update --help\"" << endl;
@@ -4456,10 +4540,12 @@ void* doProcessLine(void* infRaw)
 
     LOG_verbose << " Processing " << inf->getRedactedLine() << " in thread: " << MegaThread::currentThreadId() << " " << inf->getPetitionDetails();
 
-    doExit = process_line(inf->getUniformLine());
+    const bool exitRequested = process_line(inf->getUniformLine());
 
-    if (doExit)
+    // Only ever set: a command that ends after a quit must not cancel it.
+    if (exitRequested)
     {
+        doExit = true;
         stopCheckingforUpdaters = true;
         LOG_verbose << " Exit registered upon process_line: " ;
     }
@@ -4475,7 +4561,7 @@ void* doProcessLine(void* infRaw)
 
     semaphoreClients.release();
 
-    if (doExit && (!isCurrentThreadInteractive() || isCurrentThreadCmdShell() ))
+    if (exitRequested && (!isCurrentThreadInteractive() || isCurrentThreadCmdShell() ))
     {
         cm->stopWaiting();
     }
@@ -5007,6 +5093,12 @@ void UpdateChecker::loop()
             doExit = true;
             cm->stopWaiting();
             return;
+        }
+        else if (restartRequired)
+        {
+            // The installed files are current now, so later checks will not request a restart again
+            LOG_err << RESTART_AFTER_UPDATE_FAILED_MSG;
+            broadcastMessage(RESTART_AFTER_UPDATE_FAILED_MSG, true);
         }
 
         if (!waitFor(std::chrono::hours(2)))

@@ -13,5 +13,5 @@ Options:
  --temporarily   Specifies whether the mount should be disabled only until the server is restarted.
                  Has no effect on transient mounts, since any action on them is always temporary.
 
-Note: FUSE commands are in early BETA. They are not available in macOS. If you experience any issues, please contact support@mega.io.
+Note: FUSE commands are in early BETA. FUSE mounts are coming to macOS soon. If you experience any issues, please contact support@mega.io.
 </pre>
