@@ -31,7 +31,7 @@ const char * const megacmdchangelog =
         "proxy: uploads now switch to a new proxy straight away""\n"
         "macOS: the server now always comes back after an automatic update""\n"
         "webdav: names with \"+\" or \"%\" now show correctly in folder listings""\n"
-        "Hardened tab completion, the updater and FUSE mounts on Windows""\n"
+        "Hardened uploads, tab completion, the updater and FUSE mounts on Windows""\n"
         "Stability, memory, typos and other improvements"
 
         ;
