@@ -1,3 +1,9 @@
+megacmd (2.8.1) stable; urgency=low
+
+  * Reliability improvements in downloads and uploads
+
+ -- MEGA Team <linux@mega.co.nz>  Thu, 26 Nov 2026 12:47:25 +0000
+
 megacmd (2.8.0) stable; urgency=low
 
   * FUSE: new integrity mode checks every file read through a mount, as "get" does. See "help --streaming"

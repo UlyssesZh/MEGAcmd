@@ -1,3 +1,8 @@
+Thu Nov 26 12:47:25 PM UTC 2026 - linux@mega.co.nz
+- Update to version 2.8.1:
+  * Reliability improvements in downloads and uploads
+
+-------------------------------------------------------------------
 Mon Nov 16 11:51:44 AM UTC 2026 - linux@mega.co.nz
 - Update to version 2.8.0:
   * FUSE: new integrity mode checks every file read through a mount, as "get" does. See "help --streaming"

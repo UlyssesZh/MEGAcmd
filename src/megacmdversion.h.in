@@ -25,6 +25,7 @@
 namespace megacmd {
 
 const char * const megacmdchangelog =
+        "Reliability improvements in downloads and uploads""\n"
         "FUSE: new integrity mode checks every file read through a mount, as \"get\" does. See \"help --streaming\"""\n"
         "FUSE: programs, installers, libraries, scripts, PDFs and macro-enabled Office files are now always checked""\n"
         "Updated third-party libraries, including FFmpeg, MediaInfo, FreeImage, curl and OpenSSL""\n"
