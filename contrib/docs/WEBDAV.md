@@ -47,8 +47,8 @@ while streaming, which reads only the parts that are asked for. Streaming is sti
 transit and decrypted with your key; what it cannot tell you is whether the bytes are the ones that
 were uploaded.
 
-This applies to webdav, [ftp](FTP.md) and [FUSE mounts](FUSE.md) alike. Before running or installing
-something, fetch it with `get` and use that copy.
+This applies to webdav and [ftp](FTP.md). Before running or installing something from them, fetch it
+with `get` and use that copy. [FUSE mounts](FUSE.md#what-a-mount-checks) can check whole files.
 
 The cache is cleaned up automatically, and you can tune it through the `file_service_reclaim_*` keys
 of the `configure` command. `configure --help` describes each key, and `help --streaming` explains

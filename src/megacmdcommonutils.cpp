@@ -556,7 +556,7 @@ string toLower(const std::string& str)
     std::string lower = str;
     for (char& c : lower)
     {
-        c = std::tolower(c);
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     }
     return lower;
 }

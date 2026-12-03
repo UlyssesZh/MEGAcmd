@@ -2146,7 +2146,15 @@ int main(int argc, char* argv[])
         execv(executable.c_str(), argv);
 #else
         system("reset -I");
-        execv(argv[0], argv);
+        string executable = argv[0];
+#ifdef __APPLE__
+        // argv[0] may be a bare name found through PATH, which execv does not search
+        if (executable.find("/") != 0)
+        {
+            executable = "/Applications/MEGAcmd.app/Contents/MacOS/MEGAcmdShell";
+        }
+#endif
+        execv(executable.c_str(), argv);
 #endif
 
     }

@@ -19,7 +19,7 @@ std::string_view getDisclaimer()
 {
     return "Disclaimer:\n"
            "    - Files are downloaded as you read them. A file does not have to be complete before it can be opened, "
-           "and only the parts you read are kept on disk.\n"
+           "and only the parts you read are kept on disk. Some files are downloaded in full first: see the last point.\n"
            "    - That content is kept in a local cache in the MEGAcmd configuration folder, shared with webdav streaming. "
            "Make sure you have enough available space in your hard drive. The cache is cleaned up on a timer: see the "
            "file_service_reclaim_* keys of \"configure\" and \"help --streaming\".\n"
@@ -27,14 +27,19 @@ std::string_view getDisclaimer()
            "your last write to it, and is in MEGA only once that upload finishes.\n"
            "    - Stopping the MEGAcmd server is safe, pending uploads resume on the next start. Logging out is not: "
            "anything not uploaded yet is discarded.\n"
-           "    - A file read through a mount is not checked against the whole-file checksum the way \"get\" checks a "
-           "download, because that check needs the whole file and a mount reads only the parts you use. Before you run "
-           "or install something, fetch it with \"get\" instead. See \"help --streaming\".";
+           "    - By default, a mount does not check files against their checksum, as \"get\" does. The exception is "
+           "files whose extension is on a list of types that can run code: programs, installers, libraries, scripts, "
+           "shortcuts, browser and Office add-ins, and documents that can carry code, such as PDFs and macro-enabled "
+           "Office files. A mount downloads those in full and checks them. A program with no extension is not "
+           "checked, so fetch it with \"get\" before you run it. To check every file, add the mount with --integrity, "
+           "or run \"fuse-config --integrity=yes\". See \"help --streaming\".";
 }
 
-std::string_view getBetaMsg()
+std::string getBetaMsg()
 {
-    return "FUSE commands are in early BETA. They are not available in macOS. If you experience any issues, please contact support@mega.io.";
+    return std::string("FUSE commands are in early BETA. ")
+        .append(sComingToMacOSMsg)
+        .append(" If you experience any issues, please contact support@mega.io.");
 }
 
 std::string_view getIdentifierParameter()
@@ -42,6 +47,15 @@ std::string_view getIdentifierParameter()
     return " name|localPath   The identifier of the mount we want to remove. It can be one of the following:\n"
            "                   Name: the user-friendly name of the mount, specified when it was added or by fuse-config.\n"
            "                   Local path: The local mount point in the filesystem.";
+}
+
+std::string getNotAvailableMsg()
+{
+#ifdef __APPLE__
+    return std::string(sComingToMacOSMsg).append(" They will let you use your MEGA folders as if they were local folders.");
+#else
+    return "FUSE mounts are not available on this platform.";
+#endif
 }
 }
 
@@ -135,7 +149,7 @@ std::unique_ptr<MegaMount> getMountByPath(MegaApi& api, const std::string& path,
     return firstFound;
 }
 
-std::unique_ptr<MegaMount> createMount(const fs::path& localPath, MegaNode& node, bool disabled, bool transient, bool readOnly, std::string name)
+std::unique_ptr<MegaMount> createMount(const fs::path& localPath, MegaNode& node, bool disabled, bool transient, bool readOnly, bool integrity, std::string name)
 {
     std::unique_ptr<MegaMount> mount(MegaMount::create());
     assert(mount != nullptr);
@@ -155,6 +169,7 @@ std::unique_ptr<MegaMount> createMount(const fs::path& localPath, MegaNode& node
 
     mountFlags->setName(name.c_str());
     mountFlags->setReadOnly(readOnly);
+    mountFlags->setIntegrityMode(integrity);
     mountFlags->setEnableAtStartup(!transient && !disabled);
     mountFlags->setPersistent(!transient);
 
@@ -204,11 +219,11 @@ std::string getActionString(std::string_view action, const mega::MegaMount& moun
     return std::string(action).append(" mount ").append(getMountId(mount)).append(" on \"").append(mount.getPath()).append("\"");
 }
 
-void addMount(mega::MegaApi& api, const fs::path& localPath, MegaNode& node, bool disabled, bool transient, bool readOnly, const std::string& name)
+void addMount(mega::MegaApi& api, const fs::path& localPath, MegaNode& node, bool disabled, bool transient, bool readOnly, bool integrity, const std::string& name)
 {
     const std::string nodePath = getNodePath(api, node);
 
-    auto mountToCreate = createMount(localPath, node, disabled, transient, readOnly, name);
+    auto mountToCreate = createMount(localPath, node, disabled, transient, readOnly, integrity, name);
     auto listener = std::make_unique<MegaCmdListener>(nullptr);
 
     {
@@ -337,7 +352,8 @@ void printMount(mega::MegaApi& api, const mega::MegaMount& mount)
         << "  Persistent:         " << (flags->getPersistent() ? "YES" : "NO") << "\n"
         << "  Enabled:            " << (api.isMountEnabled(flags->getName()) ? "YES" : "NO") << "\n"
         << "  Enable at startup:  " <<  (flags->getEnableAtStartup() ? "YES" : "NO") << "\n"
-        << "  Read-only:          " << (flags->getReadOnly() ? "YES" : "NO") << "\n";
+        << "  Read-only:          " << (flags->getReadOnly() ? "YES" : "NO") << "\n"
+        << "  Integrity mode:     " << (flags->getIntegrityMode() ? "YES" : "NO") << "\n";
 
     OUTSTREAM << oss.str();
 }
@@ -391,7 +407,7 @@ void printAllMounts(mega::MegaApi& api, ColumnDisplayer& cd, bool onlyEnabled, b
 
 bool ConfigDelta::isAnyFlagSet() const
 {
-    return mEnableAtStartup || mPersistent || mReadOnly || mName;
+    return mEnableAtStartup || mPersistent || mReadOnly || mIntegrity || mName;
 }
 
 bool ConfigDelta::isPersistentStartupInvalid() const
@@ -421,6 +437,10 @@ void changeConfig(mega::MegaApi& api, const mega::MegaMount& mount, const Config
     {
         flags->setReadOnly(*delta.mReadOnly);
     }
+    if (delta.mIntegrity)
+    {
+        flags->setIntegrityMode(*delta.mIntegrity);
+    }
     std::string currentName(mount.getFlags()->getName());
     if (delta.mName)
     {
@@ -443,7 +463,8 @@ void changeConfig(mega::MegaApi& api, const mega::MegaMount& mount, const Config
               << "  Name:               " << flags->getName() << "\n"
               << "  Enable at startup:  " << (flags->getEnableAtStartup() ? "YES" : "NO") << "\n"
               << "  Persistent:         " << (flags->getPersistent() ? "YES" : "NO") << "\n"
-              << "  Read-only:          " << (flags->getReadOnly() ? "YES" : "NO") << "\n";
+              << "  Read-only:          " << (flags->getReadOnly() ? "YES" : "NO") << "\n"
+              << "  Integrity mode:     " << (flags->getIntegrityMode() ? "YES" : "NO") << "\n";
 }
 
 void setLogLevel(MegaApi& api, int logLevel)

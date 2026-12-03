@@ -41,7 +41,7 @@ public:
     ~SignatureChecker();
 
     void init();
-    void add(const char *data, unsigned size);
+    void add(const char *data, size_t size);
     bool checkSignature(const char *base64Signature);
 
 protected:

@@ -1,6 +1,6 @@
 # MEGAcmd User Guide
 
-This document relates to MEGAcmd version 2.7.1.  It contains introductory information and the [Command Summary](#command-summary), with links to detailed command descriptions.
+This document relates to MEGAcmd version 2.8.1.  It contains introductory information and the [Command Summary](#command-summary), with links to detailed command descriptions.
 
 ### What is it
 A command line tool to work with your MEGA account and files.  The intent is to offer all the MEGA account functionality via command line.  You can run it in [interactive](#interactive) mode where it processes all commands directly, or you can run its [scriptable](#scriptable) commands from your favourite Linux or Mac shell such as bash, or you can even run its commands in a Windows command prompt. And of course you can write scripts using those scriptable commands.
@@ -40,7 +40,7 @@ Working with your MEGA account requires signing in with your email and password 
 
 ### Where can you get it
 For Linux, Mac, or Windows: Download it from the MEGA.nz website: https://mega.nz/cmd <p>
-We are also building it for some NAS systems, please check your provider's App Store.
+For Synology NAS: https://mega.io/nas (see [NAS Support](#nas-support)).
 
 ### What can you do with it
 The major features are
@@ -48,7 +48,7 @@ The major features are
 * Use those same commands in scripts to manage your files.
 * Set up synchronization or a backup schedule between a folder on your machine, and a folder on your MEGA account.   (use the [`sync`](#moving-copying-files) or [`backup`](#moving-copying-files) commands).
 * Set up WebDAV access to files in your MEGA account (use the [`webdav`](#webdav) command).
-* [Linux and Windows] Set up a FUSE mount point to seamlessly access files in your MEGA account (use the [`fuse-add`](#fuse-mount-your-cloud-folder-to-the-local-system) command).
+* [Windows and 64-bit Linux, coming soon to macOS] Set up a FUSE mount point to seamlessly access files in your MEGA account (use the [`fuse-add`](#fuse-mount-your-cloud-folder-to-the-local-system) command).
 
 See our Help Centre pages for the basics of getting started, and friendly examples of common usages with plenty of pictures:  https://mega.nz/help
 
@@ -118,7 +118,7 @@ MEGAcmd can set up access to folders or files in your MEGA account as if they we
 For further information on WebDAV, please see the [`webdav`](#webdav) command and the [tutorial](WEBDAV.md
 
 ### FUSE mount point
-On Linux and Windows, MEGAcmd can set up access to folders or files in your MEGA account as if they were local folders and files on your device using Filesystem in User Space via [`fuse-add`](#fuse-mount-your-cloud-folder-to-the-local-system) command. It is not available on macOS.
+On Windows and 64-bit Linux, MEGAcmd can set up access to folders or files in your MEGA account as if they were local folders and files on your device using Filesystem in User Space via [`fuse-add`](#fuse-mount-your-cloud-folder-to-the-local-system) command. It is coming to macOS soon.
 
 For further information on FUSE, please see the [`fuse-add`](#fuse-mount-your-cloud-folder-to-the-local-system) command and the [tutorial](FUSE.md).
 
@@ -169,7 +169,9 @@ Autocompletion is not available for the scriptable commands, but is in the inter
 Unicode is supported though it currently in the interactive shell it needs to be switched on, and to have a suitable font selected; please execute `help --unicode` for the latest information.  There are plans to improve this.  Please report any issues experienced to our support team.
 
 ### NAS Support
-We have released packages for QNAP and Synology, which you can download and install from the App Center in QNAP, and the Package Center in Synology.   In QNAP, please make sure to turn on "Enable home folder for all users" from the control panel, and set HOME=/share/homes/<username> before starting any MEGA commands, and in Synology, 'Enable user home service', so that the `mega-cmd-server` creates the `.megaCmd` local cache folder there (as the default HOME location may be erased on restart).
+We have packages for Synology. The official, up-to-date ones are at https://mega.io/nas. The Package Center may have older versions. Turn on 'Enable user home service', so that `mega-cmd-server` creates the `.megaCmd` local cache folder there (the default HOME location may be erased on restart).
+
+There is no QNAP package any more. On a 64-bit QNAP (x86_64 or ARM64), you may want to try a Debian 13 container in Container Station, and install MEGAcmd there from our Debian 13 repository: https://mega.nz/linux/repo/Debian_13/. Mount the shared folders you want to use, plus a persistent folder for `~/.megaCmd`, into the container, or the session and sync configuration are lost when it is recreated. Recreating the container also removes MEGAcmd if you installed it inside the container, so you will need to install it again.
 
 ## Command Summary
 
@@ -235,12 +237,12 @@ Verbosity: You can increase the amount of information given by any command by pa
 * [`webdav`](contrib/docs/commands/webdav.md)`[-d (--all | remotepath ) ] [ remotepath [--port=PORT] [--public] [--tls --certificate=/path/to/certificate.pem --key=/path/to/certificate.key]] [--use-pcre]` Configures a WEBDAV server to serve a location in MEGA
 
 ### FUSE (mount your cloud folder to the local system)
-* [`fuse-add`](contrib/docs/commands/fuse-add.md)`[--name=name] [--disabled] [--transient] [--read-only] localPath remotePath` Creates a new FUSE mount.
+* [`fuse-add`](contrib/docs/commands/fuse-add.md)`[--name=name] [--disabled] [--transient] [--read-only] [--integrity] localPath remotePath` Creates a new FUSE mount.
 * [`fuse-remove`](contrib/docs/commands/fuse-remove.md)`(name|localPath)` Deletes a specified FUSE mount.
 * [`fuse-enable`](contrib/docs/commands/fuse-enable.md)`[--temporarily] (name|localPath)` Enables a specified FUSE mount.
 * [`fuse-disable`](contrib/docs/commands/fuse-disable.md)`[--temporarily] (name|localPath)` Disables a specified FUSE mount.
 * [`fuse-show`](contrib/docs/commands/fuse-show.md)`[--only-enabled] [--disable-path-collapse] [[--limit=rowcount] | [name|localPath]]` Displays the list of FUSE mounts and their information. If a name or local path provided, displays information of that mount instead.
-* [`fuse-config`](contrib/docs/commands/fuse-config.md)`[--name=name] [--enable-at-startup=yes|no] [--persistent=yes|no] [--read-only=yes|no] (name|localPath)` Modifies the specified FUSE mount configuration.
+* [`fuse-config`](contrib/docs/commands/fuse-config.md)`[--name=name] [--enable-at-startup=yes|no] [--persistent=yes|no] [--read-only=yes|no] [--integrity=yes|no] (name|localPath)` Modifies the specified FUSE mount configuration.
 
 ### Misc.
 * [`autocomplete`](contrib/docs/commands/autocomplete.md)`[dos | unix]` Modifies how tab completion operates.

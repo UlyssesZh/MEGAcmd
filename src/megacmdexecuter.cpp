@@ -84,41 +84,34 @@ std::vector<std::string> resolvewildcard(const std::string& pattern) {
 #endif
 
 #ifdef WITH_FUSE
+// Reads a yes|no option into value. Leaves value unset when the option is not given,
+// and returns false when it holds anything else.
+bool loadYesNoOption(const std::map<std::string, std::string>& cloptions, const char* name, std::optional<bool>& value)
+{
+    const std::string str = getOption(&cloptions, name, "");
+    if (str.empty())
+    {
+        return true;
+    }
+    if (str != "yes" && str != "no")
+    {
+        LOG_err << "Flag \"" << name << "\" can only be \"yes\" or \"no\"";
+        return false;
+    }
+    value = (str == "yes");
+    return true;
+}
+
 std::optional<FuseCommand::ConfigDelta> loadFuseConfigDelta(const std::map<std::string, std::string>& cloptions)
 {
     FuseCommand::ConfigDelta configDelta;
 
-    std::string enableAtStartupStr = getOption(&cloptions, "enable-at-startup", "");
-    if (!enableAtStartupStr.empty())
+    if (!loadYesNoOption(cloptions, "enable-at-startup", configDelta.mEnableAtStartup)
+        || !loadYesNoOption(cloptions, "persistent", configDelta.mPersistent)
+        || !loadYesNoOption(cloptions, "read-only", configDelta.mReadOnly)
+        || !loadYesNoOption(cloptions, "integrity", configDelta.mIntegrity))
     {
-        if (enableAtStartupStr != "yes" && enableAtStartupStr != "no")
-        {
-            LOG_err << "Flag \"enable-at-startup\" can only be \"yes\" or \"no\"";
-            return {};
-        }
-        configDelta.mEnableAtStartup = (enableAtStartupStr == "yes");
-    }
-
-    std::string persistentStr = getOption(&cloptions, "persistent", "");
-    if (!persistentStr.empty())
-    {
-        if (persistentStr != "yes" && persistentStr != "no")
-        {
-            LOG_err << "Flag \"persistent\" can only be \"yes\" or \"no\"";
-            return {};
-        }
-        configDelta.mPersistent = (persistentStr == "yes");
-    }
-
-    std::string readOnlyStr = getOption(&cloptions, "read-only", "");
-    if (!readOnlyStr.empty())
-    {
-        if (readOnlyStr != "yes" && readOnlyStr != "no")
-        {
-            LOG_err << "Flag \"read-only\" can only be \"yes\" or \"no\"";
-            return {};
-        }
-        configDelta.mReadOnly = (readOnlyStr == "yes");
+        return {};
     }
 
     configDelta.mName = getOptionAsOptional(cloptions, "name");
@@ -5535,6 +5528,13 @@ bool MegaCmdExecuter::setProxy(const std::string &url, const std::string &userna
         megaCmdListener->wait();
         if (checkNoErrors(megaCmdListener->getError(), "(un)setting proxy"))
         {
+            // The new proxy only reaches new connections, and WebSocket uploads keep theirs open.
+            // Close the open ones, so uploads move to the new proxy too.
+            auto retryListener = std::make_unique<MegaCmdListener>(nullptr);
+            api->retryPendingConnections(true, true, retryListener.get());
+            retryListener->wait();
+            checkNoErrors(retryListener->getError(), "reconnect after changing the proxy");
+
             //TODO: connectivity check! // review connectivity check branch
         }
         else
@@ -10941,6 +10941,17 @@ void MegaCmdExecuter::executecommand(vector<string> words, map<string, int> *clf
             return;
         }
 
+        // fuse-config takes these as --flag=yes|no. Here they are plain flags, so a value would be ignored.
+        for (const char* flag : {"read-only", "integrity"})
+        {
+            if (cloptions->count(flag))
+            {
+                setCurrentThreadOutCode(MCMD_EARGS);
+                LOG_err << "--" << flag << " takes no value in fuse-add. To change it later, use fuse-config.";
+                return;
+            }
+        }
+
         std::unique_ptr<MegaNode> node = nodebypath(remotePathStr.c_str());
         if (node == nullptr)
         {
@@ -10953,8 +10964,9 @@ void MegaCmdExecuter::executecommand(vector<string> words, map<string, int> *clf
         const bool disabled = getFlag(clflags, "disabled");
         const bool transient = getFlag(clflags, "transient");
         const bool readOnly = getFlag(clflags, "read-only");
+        const bool integrity = getFlag(clflags, "integrity");
 
-        FuseCommand::addMount(*api, localPathStr, *node, disabled, transient, readOnly, name);
+        FuseCommand::addMount(*api, localPathStr, *node, disabled, transient, readOnly, integrity, name);
     }
     else if (words[0] == "fuse-remove")
     {

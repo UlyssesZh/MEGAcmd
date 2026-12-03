@@ -158,6 +158,24 @@ TEST(ConfiguratorMegaApiHelperTest, reclaimNonNegativeValidatorsRejectNegativesA
     EXPECT_TRUE(foundAge);
 }
 
+TEST(ConfiguratorMegaApiHelperTest, fetchAccountAlertsTakesOnOrOff)
+{
+    ConfiguratorMegaApiHelper helper;
+
+    const bool found = withConfigurator(helper, "fetch_account_alerts", [](const auto& configurator)
+    {
+        const auto& validate = configurator.mValidator.value();
+        EXPECT_TRUE(validate("on"));
+        EXPECT_TRUE(validate("off"));
+        EXPECT_TRUE(validate("OFF"));
+
+        EXPECT_FALSE(validate("1"));
+        EXPECT_FALSE(validate("true"));
+        EXPECT_FALSE(validate(""));
+    });
+    EXPECT_TRUE(found);
+}
+
 #ifdef WITH_FUSE
 TEST(ConfiguratorMegaApiHelperTest, fuseLogLevelValidatorTakesNamesAndNumbers)
 {

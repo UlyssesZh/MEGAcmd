@@ -10,7 +10,7 @@ execute_process(
 )
 
 set(MEGACMD_MAJOR_VERSION 2)
-set(MEGACMD_MINOR_VERSION 7)
+set(MEGACMD_MINOR_VERSION 8)
 set(MEGACMD_MICRO_VERSION 1)
 
 ## Configure megacmdversion.h
